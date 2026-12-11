@@ -11,3 +11,4 @@ prisma/backups/
 *.jpg
 *.jpeg
 samples/
+!.env.example

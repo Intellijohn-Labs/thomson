@@ -1,12 +1,15 @@
 'use client';
 import { usePathname, useRouter } from 'next/navigation';
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { logout } from './login/actions';
 
-type Item = { label: string; href: string; hint?: string; action?: 'print' } | 'sep';
+type Item = { label: string; href: string; hint?: string; action?: 'print' | 'logout' } | 'sep';
 const MENUS: { label: string; items: Item[] }[] = [
   { label: 'File', items: [
     { label: 'New Credit Sales Bill', href: '/billing', hint: 'F4' },
     { label: 'Bills', href: '/bills' },
+    'sep',
+    { label: 'Log out', href: '/login', action: 'logout' },
   ] },
   { label: 'Entry Forms', items: [
     { label: 'Credit Sales', href: '/billing', hint: 'F4' },
@@ -34,7 +37,8 @@ export default function MenuBar({ company }: { company: string }) {
   const [open, setOpen] = useState<string | null>(null);
   const ref = useRef<HTMLDivElement>(null);
 
-  const run = (it: { href: string; action?: 'print' }) => {
+  const run = (it: { href: string; action?: 'print' | 'logout' }) => {
+    if (it.action === 'logout') { setOpen(null); logout(); return; }
     if (it.action === 'print') {
       setOpen(null);
       if (path.startsWith('/billing')) window.dispatchEvent(new Event('thomson:print-window'));
@@ -65,6 +69,7 @@ export default function MenuBar({ company }: { company: string }) {
     return () => { window.removeEventListener('keydown', onKey); window.removeEventListener('mousedown', down); };
   }, [go]);
 
+  if (path === '/login') return null; // nothing to open before logging in
   return (
     <header className="print:hidden">
       <div className="cs-title">{company}</div>
