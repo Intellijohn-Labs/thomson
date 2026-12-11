@@ -1,21 +1,21 @@
 'use client';
-import { useActionState, useRef } from 'react';
-import { Desk, Inp, Lbl, StatusBar, TBtn, Toolbar } from '../ui/win';
+import { useActionState } from 'react';
+import { Icon, Toast } from '../ui/kit';
 import { login } from './actions';
 
 export default function LoginForm({ next }: { next: string }) {
   const [state, action, pending] = useActionState(login, null);
-  const form = useRef<HTMLFormElement>(null);
   return (
-    <Desk title="LOGIN" onLastEnter={() => form.current?.requestSubmit()}>
-      <form ref={form} action={action}>
+    <main className="flex min-h-screen items-center justify-center bg-slate-50 px-4">
+      <form action={action} className="w-full max-w-sm rounded-lg border border-slate-200 bg-white p-6 shadow-sm">
+        <h1 className="mb-1 text-xl font-semibold text-slate-900">Sign in</h1>
+        <p className="mb-4 text-sm text-slate-600">Please enter the password to continue.</p>
         <input type="hidden" name="next" value={next} />
-        <Lbl x={8} y={12}>Please enter the password to continue.</Lbl>
-        <Lbl x={8} y={52}>Password</Lbl>
-        <Inp x={76} y={48} w={292} name="password" type="password" aria-label="Password" autoFocus autoComplete="current-password" />
-        <Toolbar><TBtn w={80} type="submit" disabled={pending}>Login</TBtn></Toolbar>
-        {state?.error && <StatusBar type="err">{state.error}</StatusBar>}
+        <label className="block"><span className="mb-1 block text-xs font-medium text-slate-600">Password</span>
+          <input className="inp" name="password" type="password" aria-label="Password" autoFocus autoComplete="current-password" /></label>
+        <button type="submit" disabled={pending} className="btn btn-primary mt-4 w-full"><Icon name="check" />Login</button>
       </form>
-    </Desk>
+      {state?.error && <Toast type="err">{state.error}</Toast>}
+    </main>
   );
 }

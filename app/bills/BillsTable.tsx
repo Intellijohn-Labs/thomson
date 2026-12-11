@@ -4,8 +4,8 @@ import { useState, useTransition } from 'react';
 import { fmtDate, money, num } from '../../lib/format';
 import { setTallyStatus } from '../actions';
 import { downloadTallyJson } from '../../lib/clientDownload';
-import { ALL_STATUSES, isPushBlocked, statusHelp, statusLabel } from '../../lib/tallyStatus';
-import { Btn, DateInp, Desk, Inp, Lbl, Look, Sel, TBtn, Toolbar, useStatus } from '../ui/win';
+import { ALL_STATUSES, isPushBlocked, statusClass, statusHelp, statusLabel } from '../../lib/tallyStatus';
+import { Btn, Card, DateIn, Field, Icon, Page, SelectIn, TextIn, tableWrap, tbl, tdc, thc, useStatus } from '../ui/kit';
 
 type B = { id: number; billNo: number; date: string; customer: string; branches: string; totalQty: number; grandTotal: number; tallyStatus: string };
 
@@ -53,70 +53,78 @@ export default function BillsTable({ bills, initial }: { bills: B[]; initial: { 
   const mark = (s: 'Pending' | 'Synced') => start(async () => { await setTallyStatus(ids, s); setSel(new Set()); });
   const none = !ids.length;
 
-  return (
+  const enterApply = (e: React.KeyboardEvent) => { if (e.key === 'Enter') { e.preventDefault(); apply(); } };
+  const actions = (
     <>
-      <Desk title="BILLS" onClose={() => router.push('/billing')} onLastEnter={apply}>
-        <Lbl x={8} y={10}>Search</Lbl>
-        <Inp x={56} y={6} w={190} aria-label="Search" placeholder="Bill no, customer or branch" value={f.q} autoFocus
-          onChange={e => setF({ ...f, q: e.target.value })} onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); apply(); } }} />
-        <Lbl x={254} y={10}>From</Lbl>
-        <DateInp x={286} y={6} w={92} aria-label="From" value={f.from} onChange={v => setF(x => ({ ...x, from: v }))} onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); apply(); } }} />
-        <Lbl x={384} y={10}>To</Lbl>
-        <DateInp x={404} y={6} w={92} aria-label="To" value={f.to} onChange={v => setF(x => ({ ...x, to: v }))} onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); apply(); } }} />
-        <Lbl x={502} y={10}>Tally</Lbl>
-        <Sel x={532} y={6} w={118} aria-label="Tally status" value={f.status} onChange={e => setF({ ...f, status: e.target.value })}>
-          <option value="">All bills</option>{ALL_STATUSES.map(x => <option key={x} value={x}>{statusLabel(x)}</option>)}</Sel>
-        <Btn x={654} y={6} w={54} onClick={apply}>Search</Btn>
-        <Btn x={714} y={6} w={54} onClick={() => { setF({ q: '', from: '', to: '', status: '' }); router.push('/bills'); }}>Clear</Btn>
+      <Btn variant="primary" icon="send" disabled={none} onClick={sendJson}>Send to Tally</Btn>
+      <Btn icon="download" disabled={none} onClick={downloadJson}>Save Tally File</Btn>
+      <span className="mx-1 hidden h-6 w-px bg-slate-200 sm:block" />
+      <Btn icon="send" disabled={none} onClick={sendXml}>Send to Tally (XML)</Btn>
+      <Btn icon="download" disabled={none} onClick={xmlFile}>Save XML File</Btn>
+      <span className="mx-1 hidden h-6 w-px bg-slate-200 sm:block" />
+      <Btn icon="check" disabled={none || pending} onClick={() => mark('Synced')}>Mark as Sent</Btn>
+      <Btn icon="undo" disabled={none || pending} onClick={() => mark('Pending')}>Mark as Not Sent</Btn>
+      <Btn icon="x" className="ml-auto" aria-label="Close" onClick={() => router.push('/billing')}>Close</Btn>
+    </>
+  );
 
-        <Look list x={8} y={34} w={764} h={312}>
-          <table>
-            <thead><tr>
-              <th style={{ width: 22 }}><input type="checkbox" aria-label="Select all" checked={allOn} onChange={() => setSel(allOn ? new Set() : new Set(bills.map(b => b.id)))} /></th>
-              <th>Bill No</th><th>Date</th><th>Customer</th><th>Branches</th><th className="r">Bags</th><th className="r">Total</th><th>Tally</th><th>Open</th><th>View</th>
-            </tr></thead>
-            <tbody>
-              {bills.map(b => (
-                <tr key={b.id} className={sel.has(b.id) ? 'hi' : ''} onClick={() => toggle(b.id)}>
-                  <td><input type="checkbox" aria-label={`Select bill ${b.billNo}`} checked={sel.has(b.id)} onChange={() => toggle(b.id)} onClick={e => e.stopPropagation()} /></td>
-                  <td><b>{b.billNo}</b></td>
-                  <td>{fmtDate(b.date)}</td>
-                  <td>{b.customer}</td>
-                  <td title={b.branches}>{b.branches}</td>
-                  <td className="r">{num(b.totalQty)}</td>
-                  <td className="r">{money(b.grandTotal)}</td>
-                  <td title={statusHelp(b.tallyStatus)}>{statusLabel(b.tallyStatus)}</td>
-                  <td><a href={`/billing?bill=${b.billNo}`} onClick={e => e.stopPropagation()}>Open</a></td>
-                  <td><a href={`/print/${b.billNo}/a5`} target="_blank" onClick={e => e.stopPropagation()}>View</a></td>
-                </tr>
-              ))}
-              {!bills.length && <tr><td colSpan={10}>No bills found.</td></tr>}
-            </tbody>
-          </table>
-        </Look>
+  return (
+    <Page title="Bills" onLastEnter={apply} wide actions={actions}>
+      <Card className="mb-4">
+        <div className="flex flex-wrap items-end gap-3">
+          <Field label="Search" className="min-w-[14rem] flex-1">
+            <TextIn aria-label="Search" placeholder="Bill no, customer or branch" value={f.q} autoFocus
+              onChange={e => setF({ ...f, q: e.target.value })} onKeyDown={enterApply} /></Field>
+          <Field label="From" className="w-36"><DateIn aria-label="From" value={f.from} onChange={v => setF(x => ({ ...x, from: v }))} onKeyDown={enterApply} /></Field>
+          <Field label="To" className="w-36"><DateIn aria-label="To" value={f.to} onChange={v => setF(x => ({ ...x, to: v }))} onKeyDown={enterApply} /></Field>
+          <Field label="Tally" className="w-48">
+            <SelectIn aria-label="Tally status" value={f.status} onChange={e => setF({ ...f, status: e.target.value })}>
+              <option value="">All bills</option>{ALL_STATUSES.map(x => <option key={x} value={x}>{statusLabel(x)}</option>)}</SelectIn></Field>
+          <Btn variant="primary" icon="search" onClick={apply}>Search</Btn>
+          <Btn onClick={() => { setF({ q: '', from: '', to: '', status: '' }); router.push('/bills'); }}>Clear</Btn>
+        </div>
+      </Card>
 
-        <Lbl x={8} y={352}>{ids.length ? `${ids.length} bill(s) selected` : 'Tick bills to send them to Tally'}</Lbl>
-        <Lbl x={300} y={352}>XML as</Lbl>
-        <Sel x={342} y={348} w={112} aria-label="XML entry type" value={mode} onChange={e => setMode(e.target.value as typeof mode)}>
-          <option value="sale">Sales entry</option><option value="purchase">Purchase entry</option><option value="transfer">Stock transfer</option></Sel>
+      <div className="mb-2 flex flex-wrap items-center gap-4 text-sm">
+        <span className="font-medium text-slate-700">{ids.length ? `${ids.length} bill(s) selected` : 'Tick bills to send them to Tally'}</span>
+        <label className="flex items-center gap-2 text-slate-600">XML as
+          <SelectIn className="!h-8 !w-auto" aria-label="XML entry type" value={mode} onChange={e => setMode(e.target.value as typeof mode)}>
+            <option value="sale">Sales entry</option><option value="purchase">Purchase entry</option><option value="transfer">Stock transfer</option></SelectIn></label>
         {blockedSel > 0 && (
-          <label className="cs-chk" style={{ left: 466, top: 351 }}>
+          <label className="flex items-center gap-2 rounded-md bg-amber-50 px-3 py-1.5 text-amber-900 ring-1 ring-amber-200">
             <input type="checkbox" checked={force} onChange={e => setForce(e.target.checked)} />
-            <span>Send again even if already sent</span>
+            <span>Send again even if already sent <span className="text-amber-700">(may create a second entry in Tally)</span></span>
           </label>
         )}
+      </div>
 
-        <Toolbar>
-          <TBtn w={80} disabled={none} onClick={sendJson}>Send to<br />Tally</TBtn>
-          <TBtn w={80} disabled={none} onClick={downloadJson}>Save Tally<br />File</TBtn>
-          <TBtn w={80} disabled={none} onClick={sendXml}>Send to<br />Tally (XML)</TBtn>
-          <TBtn w={80} disabled={none} onClick={xmlFile}>Save XML<br />File</TBtn>
-          <TBtn w={80} disabled={none || pending} onClick={() => mark('Synced')}>Mark as<br />Sent</TBtn>
-          <TBtn w={80} disabled={none || pending} onClick={() => mark('Pending')}>Mark as<br />Not Sent</TBtn>
-          <TBtn w={80} aria-label="Close" onClick={() => router.push('/billing')}>Close</TBtn>
-        </Toolbar>
-        {st.bar}
-      </Desk>
-    </>
+      <div className={`${tableWrap} max-h-[calc(100vh-330px)]`}>
+        <table className={tbl}>
+          <thead><tr>
+            <th className={`${thc} w-10`}><input type="checkbox" aria-label="Select all" checked={allOn} onChange={() => setSel(allOn ? new Set() : new Set(bills.map(b => b.id)))} /></th>
+            <th className={thc}>Bill No</th><th className={thc}>Date</th><th className={thc}>Customer</th><th className={thc}>Branches</th>
+            <th className={`${thc} text-right`}>Bags</th><th className={`${thc} text-right`}>Total</th><th className={thc}>Tally</th><th className={thc}>Open</th><th className={thc}>View</th>
+          </tr></thead>
+          <tbody className="divide-y divide-slate-100">
+            {bills.map(b => (
+              <tr key={b.id} className={`cursor-pointer ${sel.has(b.id) ? 'bg-brand-50' : 'hover:bg-slate-50'}`} onClick={() => toggle(b.id)}>
+                <td className={tdc}><input type="checkbox" aria-label={`Select bill ${b.billNo}`} checked={sel.has(b.id)} onChange={() => toggle(b.id)} onClick={e => e.stopPropagation()} /></td>
+                <td className={`${tdc} font-semibold tabular-nums`}>{b.billNo}</td>
+                <td className={tdc}>{fmtDate(b.date)}</td>
+                <td className={tdc}>{b.customer}</td>
+                <td className={`${tdc} max-w-xs truncate text-slate-600`} title={b.branches}>{b.branches}</td>
+                <td className={`${tdc} text-right tabular-nums`}>{num(b.totalQty)}</td>
+                <td className={`${tdc} text-right font-medium tabular-nums`}>{money(b.grandTotal)}</td>
+                <td className={tdc}><span title={statusHelp(b.tallyStatus)} className={`rounded-full px-2 py-0.5 text-xs font-semibold ${statusClass(b.tallyStatus)}`}>{statusLabel(b.tallyStatus)}</span></td>
+                <td className={tdc}><a className="font-medium text-brand hover:underline" href={`/billing?bill=${b.billNo}`} onClick={e => e.stopPropagation()}>Open</a></td>
+                <td className={tdc}><a className="font-medium text-brand hover:underline" href={`/print/${b.billNo}/a5`} target="_blank" onClick={e => e.stopPropagation()}>View</a></td>
+              </tr>
+            ))}
+            {!bills.length && <tr><td colSpan={10} className="p-8 text-center text-slate-500">No bills found.</td></tr>}
+          </tbody>
+        </table>
+      </div>
+      {st.bar}
+    </Page>
   );
 }
