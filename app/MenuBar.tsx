@@ -1,19 +1,39 @@
 'use client';
 import { usePathname, useRouter } from 'next/navigation';
-import { useCallback, useEffect } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 
-const TABS = [
-  { label: 'New Bill', href: '/billing', match: '/billing', hint: 'F4' },
-  { label: 'Bills', href: '/bills', match: '/bills' },
-  { label: 'Receipts', href: '/receipts', match: '/receipts' },
-  { label: 'Settings', href: '/admin', match: '/admin', hint: 'F3 = branches' },
+type Item = { label: string; href: string; hint?: string } | 'sep';
+const MENUS: { label: string; items: Item[] }[] = [
+  { label: 'File', items: [
+    { label: 'New Credit Sales Bill', href: '/billing', hint: 'F4' },
+    { label: 'Bills', href: '/bills' },
+  ] },
+  { label: 'Entry Forms', items: [
+    { label: 'Credit Sales', href: '/billing', hint: 'F4' },
+    { label: 'Receipts', href: '/receipts' },
+    'sep',
+    { label: 'Customer Master', href: '/admin?tab=customers' },
+    { label: 'Branch Master', href: '/admin?tab=branches', hint: 'F3' },
+    { label: 'Item Master', href: '/admin?tab=feeds' },
+  ] },
+  { label: 'Report', items: [
+    { label: 'Bills', href: '/bills' },
+  ] },
+  { label: 'Tools', items: [
+    { label: 'Send to Tally (Bills)', href: '/bills' },
+    { label: 'Send to Tally (Receipts)', href: '/receipts' },
+    { label: 'Tally Settings', href: '/admin?tab=tally' },
+  ] },
 ];
 
 export default function MenuBar({ company }: { company: string }) {
   const router = useRouter();
   const path = usePathname();
+  const [open, setOpen] = useState<string | null>(null);
+  const ref = useRef<HTMLDivElement>(null);
 
   const go = useCallback((href: string) => {
+    setOpen(null);
     // an unsaved new bill on the billing screen: ask before leaving
     if (path.startsWith('/billing') && document.body.dataset.billDirty === '1' &&
       !confirm('This bill has not been saved.\n\nLeave this page and lose it?')) return;
@@ -22,30 +42,36 @@ export default function MenuBar({ company }: { company: string }) {
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setOpen(null);
       if (e.key !== 'F3' && e.key !== 'F4') return;
       e.preventDefault(); // stop the browser's own F3 / F4
       if (document.body.dataset.printOpen === '1') return; // print window open: do nothing
       go(e.key === 'F3' ? '/admin?tab=branches' : '/billing');
     };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
+    const down = (e: MouseEvent) => { if (ref.current && !ref.current.contains(e.target as Node)) setOpen(null); };
+    window.addEventListener('keydown', onKey); window.addEventListener('mousedown', down);
+    return () => { window.removeEventListener('keydown', onKey); window.removeEventListener('mousedown', down); };
   }, [go]);
 
   return (
-    <header className="print:hidden border-b border-slate-300 bg-white">
-      <nav className="mx-auto flex h-14 max-w-[1400px] items-end gap-1 px-4">
-        <span className="mb-3 mr-6 hidden whitespace-nowrap text-[15px] font-bold text-brand lg:block">{company}</span>
-        {TABS.map(t => {
-          const active = path.startsWith(t.match);
-          return (
-            <button key={t.label} onClick={() => go(t.href)} title={t.hint}
-              className={`h-11 rounded-t-md border-x border-t px-6 text-base font-semibold ${active
-                ? 'border-slate-300 bg-page text-brand'
-                : 'border-transparent text-slate-600 hover:bg-slate-100'}`}
-              style={active ? { marginBottom: -1 } : undefined}>{t.label}</button>
-          );
-        })}
-      </nav>
+    <header className="print:hidden">
+      <div className="cs-title">{company}</div>
+      <div className="cs-menu" ref={ref}>
+        {MENUS.map(m => (
+          <div key={m.label}>
+            <button className={`top ${open === m.label ? 'on' : ''}`}
+              onClick={() => setOpen(o => (o === m.label ? null : m.label))}
+              onMouseEnter={() => open && setOpen(m.label)}>{m.label}</button>
+            {open === m.label && (
+              <div className="drop">
+                {m.items.map((it, i) => it === 'sep' ? <hr key={i} /> : (
+                  <button key={it.label} onClick={() => go(it.href)}><span>{it.label}</span><span>{it.hint ?? ''}</span></button>
+                ))}
+              </div>
+            )}
+          </div>
+        ))}
+      </div>
     </header>
   );
 }

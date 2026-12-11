@@ -23,3 +23,45 @@
 
 input[type='checkbox'] { accent-color: #146C43; }
 :focus-visible { outline: 2px solid #146C43; outline-offset: 1px; }
+
+/* ===== Old-software look: title line, menu and Credit Sales window (from credit_sales_reference.html) ===== */
+.cs-title { height: 26px; background: #fff; text-align: center; font: 13px Arial, Helvetica, sans-serif; line-height: 26px; color: #111; }
+.cs-menu { position: relative; z-index: 60; height: 24px; background: #fff; padding: 4px 8px; font: 13px Arial, Helvetica, sans-serif; color: #111; }
+.cs-menu > div { display: inline-block; position: relative; margin-right: 18px; }
+.cs-menu .top { cursor: default; padding: 0 4px; margin: 0 -4px; background: none; border: 0; font: inherit; line-height: 15px; color: inherit; height: 15px; vertical-align: top; }
+.cs-menu .top.on { background: #316ac5; color: #fff; }
+.cs-menu .drop { position: absolute; left: -4px; top: 18px; min-width: 210px; background: #f0f0f0; border: 1px solid #888; box-shadow: 2px 2px 0 rgba(0,0,0,.25); padding: 2px 0; }
+.cs-menu .drop button { display: flex; justify-content: space-between; gap: 24px; width: 100%; text-align: left; padding: 3px 14px; background: none; border: 0; font: inherit; color: #111; white-space: nowrap; }
+.cs-menu .drop button:hover { background: #316ac5; color: #fff; }
+.cs-menu .drop hr { margin: 2px 0; border: 0; border-top: 1px solid #aaa; }
+
+.cs-root { font: 13px Arial, Helvetica, sans-serif; color: #111; background: #f0f0f0; overflow-x: hidden; }
+.cs-root *, .cs-root *::before, .cs-root *::after { box-sizing: border-box; }
+.cs-desk { position: relative; width: 800px; height: 600px; transform-origin: 0 0;
+  background: #8e8d7c radial-gradient(#9c9b8a 1px, transparent 1px) 0 0/4px 4px; }
+.cs-win { position: absolute; left: 10px; top: 78px; width: 780px; height: 478px; background: #f0f0f0; border: 1px solid #5b7f99; }
+.cs-bar { height: 26px; background: linear-gradient(#cfe3f5, #a9c8e6); padding: 6px 8px; font-weight: bold; color: #123; white-space: nowrap; }
+.cs-bar small { font-weight: normal; margin-left: 14px; }
+.cs-x { position: absolute; right: 5px; top: 4px; width: 30px; height: 18px; background: #c9453a; color: #fff; text-align: center; line-height: 17px; }
+.cs-body { position: relative; height: 450px; }
+.cs-l, .cs-f, .cs-sb { position: absolute; white-space: nowrap; }
+.cs-l { line-height: 15px; }
+.cs-f { border: 1px solid; border-color: #777 #ddd #ddd #777; background: #f4f4f4; padding: 3px 5px; font-weight: bold; color: #0b1a5c;
+  font-family: Arial, Helvetica, sans-serif; font-size: 13px; line-height: normal; overflow: hidden; border-radius: 0; margin: 0; outline: none; }
+.cs-n { text-align: right; }
+input.cs-f:focus, textarea.cs-f:focus { background: #ffffcc; }
+input.cs-f:disabled { opacity: 1; background: #f4f4f4; color: #0b1a5c; }
+textarea.cs-f { resize: none; white-space: pre-wrap; display: block; }
+.cs-sb { width: 15px; height: 15px; border: 1px solid #999; background: #e4e4e4; font-size: 10px; text-align: center; padding: 0; line-height: 13px; color: #111; }
+.cs-tool { position: absolute; left: 2px; top: 378px; display: flex; border: 1px solid #888; padding: 1px; }
+.cs-tool button { height: 48px; background: #f0f0f0; border: 1px solid; border-color: #fff #888 #888 #fff; font: 12px Arial, Helvetica, sans-serif; color: #111; padding: 0; border-radius: 0; }
+.cs-tool button:active { border-color: #888 #fff #fff #888; }
+.cs-tool button:focus-visible { outline: 1px dotted #000; outline-offset: -4px; }
+.cs-status { position: absolute; left: 0; right: 0; bottom: 2px; height: 18px; background: #000; color: #2ecc40; text-align: center; line-height: 18px; z-index: 5; }
+.cs-status.err { color: #ff6b6b; }
+.cs-look { position: absolute; left: 386px; top: 4px; width: 390px; height: 422px; overflow-y: auto; background: #fff; border: 1px solid #555; z-index: 4; }
+.cs-look table { width: 100%; border-collapse: collapse; font-size: 12px; }
+.cs-look th { background: #111; color: #fff; text-align: left; padding: 2px 4px; position: sticky; top: 0; font-weight: bold; text-transform: none; letter-spacing: 0; font-size: 12px; }
+.cs-look td { padding: 2px 4px; white-space: nowrap; }
+.cs-look tr.hi td { background: #316ac5; color: #fff; }
+.cs-rows { position: absolute; left: 0; top: 194px; width: 392px; height: 98px; overflow-y: auto; overflow-x: hidden; }
