@@ -6,6 +6,7 @@ import { deleteBill, getBillByNo, getPrintBill, navBill, saveBill } from '../act
 import PrintModal from './PrintModal';
 import { statusLabel } from '../../lib/tallyStatus';
 import type { PrintBill } from '../../lib/dotmatrix';
+import { Desk, Look, StatusBar, TBtn, Toolbar } from '../ui/win';
 
 type BranchRow = { key: number; branchId: number | null; query: string; qty: string };
 type FeedRow = { feedItemId: number; name: string; qty: string; rate: string };
@@ -57,7 +58,6 @@ export default function BillingScreen(props: {
   const [hi, setHi] = useState(0);
   const [msg, setMsg] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
   const [busy, setBusy] = useState(false);
-  const [scale, setScale] = useState(1);
   const listRef = useRef<HTMLDivElement>(null);
   const remarksRef = useRef<HTMLTextAreaElement>(null);
   const [printData, setPrintData] = useState<PrintBill | null>(null);
@@ -68,13 +68,6 @@ export default function BillingScreen(props: {
   useLayoutEffect(() => { if (focusReq) focusNav(focusReq.id); }, [focusReq]);
 
   useEffect(() => { setDateText(dmy(date)); }, [date]);
-
-  // scale the 800x600 window up evenly on big screens
-  useEffect(() => {
-    const f = () => setScale(Math.max(1, Math.min(window.innerWidth / 1366, (window.innerHeight - 50) / 630)));
-    f(); window.addEventListener('resize', f);
-    return () => window.removeEventListener('resize', f);
-  }, []);
 
   // messages fade away by themselves
   useEffect(() => {
@@ -287,17 +280,9 @@ export default function BillingScreen(props: {
   const tcsShown = tcsPct ?? (tcsOverride !== null ? (n(tcsOverride) ? tcsOverride : '') : (autoTcs ? String(autoTcs) : ''));
 
   return (
-    <main className="cs-root" style={{ minHeight: 'calc(100vh - 50px)', paddingTop: 30 * scale }}>
-      <div style={{ width: 800 * scale, height: 600 * scale, margin: '0 auto' }}>
-        <div className="cs-desk" style={{ transform: `scale(${scale})` }}>
-          <div className="cs-win">
-            <div className="cs-bar">CREDIT SALES{billId && status ? <small>[{statusLabel(status)}]</small> : null}
-              <div className="cs-x" style={{ right: 73, background: '#dbe9f6', color: '#345' }}>&#8211;</div>
-              <div className="cs-x" style={{ right: 39, background: '#dbe9f6', color: '#345' }}>&#9633;</div>
-              <div className="cs-x">&#10005;</div>
-            </div>
-            <div className="cs-body">
-              <div className="cs-l" style={P(8, 12)}>Bill No.</div>
+    <>
+      <Desk title="CREDIT SALES" extra={billId && status ? <small>[{statusLabel(status)}]</small> : null}>
+            <div className="cs-l" style={P(8, 12)}>Bill No.</div>
               <div className="cs-f" style={P(76, 8, 108, 22)}>{billNo}</div>
               <div className="cs-l" style={P(8, 37)}>Date</div>
               <input className="cs-f" aria-label="Date" style={P(76, 33, 108, 22)} value={dateText}
@@ -387,7 +372,7 @@ export default function BillingScreen(props: {
               <div className="cs-l" style={P(590, 267)}><b>Grand Total</b></div>
               <div className="cs-f cs-n" style={P(668, 262, 92, 22)}>{grandTotal ? amt(grandTotal) : ''}</div>
 
-              <div className="cs-tool">
+              <Toolbar>
                 <button data-nav="save" disabled={busy} style={{ width: 52 }} title="Save (Ctrl+S)" aria-label="Save" onClick={() => save()}>&#128190;</button>
                 <button style={{ width: 52 }} title="Delete" aria-label="Delete" onClick={remove}>&#8999;</button>
                 <button style={{ width: 50 }} title="Previous bill" aria-label="Previous bill" onClick={() => go('prev')}>&#9664;</button>
@@ -396,18 +381,18 @@ export default function BillingScreen(props: {
                 <button style={{ width: 50 }} onClick={() => printPage('a5', false)}>A5 Bill<br />View</button>
                 <button style={{ width: 50 }} onClick={() => printPage('a5', true)}>A5 Bill<br /><u>P</u>rint</button>
                 <button style={{ width: 50 }} title="Close (new blank bill, F2)" aria-label="Close" onClick={() => newBill()}>&#9746;</button>
-              </div>
+              </Toolbar>
 
               {showCust && (
-                <div className="cs-look" ref={listRef}>
+                <Look ref={listRef}>
                   <table><thead><tr><th>Customer Name</th><th>Place</th></tr></thead>
                     <tbody>{custMatches.map((c, i) => (
                       <tr key={c.id} data-hi={i === custHi} className={i === custHi ? 'hi' : ''} onMouseDown={e => { e.preventDefault(); pickCustomer(c); }}>
                         <td>{c.name}</td><td>{c.place}</td></tr>))}</tbody></table>
-                </div>
+                </Look>
               )}
               {showBranch && !showCust && (
-                <div className="cs-look" ref={listRef}>
+                <Look ref={listRef}>
                   <table><thead><tr><th>Branch Name</th><th>Place</th><th>Code</th></tr></thead>
                     <tbody>{lookup.map((b, k) => {
                       const i = rows.findIndex(r => r.key === activeRow);
@@ -415,16 +400,13 @@ export default function BillingScreen(props: {
                         <tr key={b.id} data-hi={k === hi} className={k === hi ? 'hi' : ''} onMouseDown={e => { e.preventDefault(); pickBranch(i, b); }}>
                           <td>{b.name}</td><td>{b.place}</td><td>{b.code}</td></tr>);
                     })}</tbody></table>
-                </div>
+                </Look>
               )}
               {lookupOpen
-                ? <div className="cs-status">Press F3 For Master Creation</div>
-                : msg && <div className={`cs-status ${msg.type === 'err' ? 'err' : ''}`}>{msg.text}</div>}
-            </div>
-          </div>
-        </div>
-      </div>
+                ? <StatusBar>Press F3 For Master Creation</StatusBar>
+                : msg && <StatusBar type={msg.type}>{msg.text}</StatusBar>}
+      </Desk>
       {printData && <PrintModal bill={printData} onClose={() => setPrintData(null)} />}
-    </main>
+    </>
   );
 }

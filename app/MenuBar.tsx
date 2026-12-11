@@ -14,7 +14,7 @@ const MENUS: { label: string; items: Item[] }[] = [
     'sep',
     { label: 'Customer Master', href: '/admin?tab=customers' },
     { label: 'Branch Master', href: '/admin?tab=branches', hint: 'F3' },
-    { label: 'Item Master', href: '/admin?tab=feeds' },
+    { label: 'Feed Items', href: '/admin?tab=feeds' },
   ] },
   { label: 'Report', items: [
     { label: 'Bills', href: '/bills' },

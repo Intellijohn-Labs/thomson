@@ -66,3 +66,21 @@ textarea.cs-f { resize: none; white-space: pre-wrap; display: block; }
 .cs-look td { padding: 2px 4px; white-space: nowrap; }
 .cs-look tr.hi td { background: #316ac5; color: #fff; }
 .cs-rows { position: absolute; left: 0; top: 194px; width: 392px; height: 98px; overflow-y: auto; overflow-x: hidden; }
+
+/* ===== shared extras for the other windows (Bills, Receipts, Masters, Tally Settings) ===== */
+.cs-x.cs-click { cursor: pointer; }
+select.cs-f { padding: 2px 2px; appearance: auto; }
+.cs-btn { position: absolute; height: 22px; background: #f0f0f0; border: 1px solid; border-color: #fff #888 #888 #fff; font: 12px Arial, Helvetica, sans-serif; color: #111; padding: 0; border-radius: 0; }
+.cs-btn:active { border-color: #888 #fff #fff #888; }
+.cs-btn:disabled, .cs-tool button:disabled { color: #888; }
+.cs-btn:focus-visible { outline: 1px dotted #000; outline-offset: -3px; }
+.cs-list { overflow: auto; }
+.cs-list td, .cs-list th { white-space: nowrap; }
+.cs-list tbody tr { cursor: default; }
+.cs-list a, .cs-list .lnk { color: #0b1a5c; text-decoration: underline; background: none; border: 0; padding: 0; font: inherit; cursor: pointer; }
+.cs-list tr.hi a, .cs-list tr.hi .lnk { color: #fff; }
+.cs-list .r { text-align: right; }
+.cs-small { font-size: 11px; line-height: 13px; color: #333; position: absolute; }
+.cs-sbtn { margin-left: 10px; height: 14px; line-height: 12px; padding: 0 6px; background: #f0f0f0; color: #111; border: 1px solid; border-color: #fff #888 #888 #fff; font: 11px Arial, Helvetica, sans-serif; }
+.cs-status.warn { color: #ffd84a; }
+.cs-chk { position: absolute; display: flex; align-items: center; gap: 4px; white-space: nowrap; line-height: 15px; }
