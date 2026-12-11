@@ -1,6 +1,7 @@
 import { db } from '../../../../lib/db';
 import { serializeBillsToTallyJson, serializeReceiptsToTallyJson } from '../../../../lib/tally-json';
 import { NextRequest, NextResponse } from 'next/server';
+import { isPushBlocked } from '../../../../lib/tallyStatus';
 
 const parseIds = (s: string | null) => (s ?? '').split(',').map(Number).filter(Boolean);
 
@@ -38,11 +39,11 @@ export async function POST(req: NextRequest) {
   const { rows, build } = await load(type, ids ?? []);
   if (!rows.length) return NextResponse.json({ ok: false, error: 'No records selected' }, { status: 400 });
 
-  const skipped = force ? [] : rows.filter((r: any) => r.tallyStatus === 'Synced');
-  const todo = rows.filter((r: any) => force || r.tallyStatus !== 'Synced');
+  const skipped = force ? [] : rows.filter((r: any) => isPushBlocked(r.tallyStatus));
+  const todo = rows.filter((r: any) => force || !isPushBlocked(r.tallyStatus));
   const label = (r: any) => (type === 'receipt' ? r.voucherNum : String(r.billNo));
   if (!todo.length) {
-    return NextResponse.json({ ok: false, error: 'All selected records are already Synced. Use force to re-send.', skipped: skipped.map(label) });
+    return NextResponse.json({ ok: false, error: 'All selected records were already sent, edited after sync, or need checking. Use force to send anyway (may create duplicates in Tally).', skipped: skipped.map(label) });
   }
 
   const endpoint = process.env.TALLY_JSON_ENDPOINT;

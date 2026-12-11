@@ -3,6 +3,7 @@ import { db } from '../lib/db';
 import { r2 } from '../lib/format';
 import type { BillDTO, SavePayload } from '../lib/types';
 import { revalidatePath } from 'next/cache';
+import { TS } from '../lib/tallyStatus';
 
 const FIRST_BILL_NO = 14738;
 
@@ -69,11 +70,14 @@ export async function saveBill(p: SavePayload): Promise<{ ok: true; billNo: numb
 
     const billNo = await db.$transaction(async tx => {
       if (p.id) {
+        const prev = await tx.bill.findUnique({ where: { id: p.id }, select: { tallyStatus: true } });
+        // A bill that already reached Tally and is then edited must not silently look "Pending" again.
+        const tallyStatus = prev?.tallyStatus === TS.synced ? TS.edited : prev?.tallyStatus ?? TS.pending;
         await tx.billItem.deleteMany({ where: { billId: p.id } });
         await tx.billBranch.deleteMany({ where: { billId: p.id } });
         const b = await tx.bill.update({
           where: { id: p.id },
-          data: { ...data, tallyStatus: 'Pending', items: { create: itemRows }, branches: { create: branchRows } },
+          data: { ...data, tallyStatus, items: { create: itemRows }, branches: { create: branchRows } },
         });
         return b.billNo;
       }

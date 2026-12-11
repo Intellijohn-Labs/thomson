@@ -4,6 +4,7 @@ import { useRouter } from 'next/navigation';
 import { useState, useTransition } from 'react';
 import { fmtDate, money, num } from '../../lib/format';
 import { setTallyStatus } from '../actions';
+import { ALL_STATUSES, TS, isPushBlocked, statusClass } from '../../lib/tallyStatus';
 
 type B = { id: number; billNo: number; date: string; customer: string; branches: string; totalQty: number; grandTotal: number; tallyStatus: string };
 
@@ -15,7 +16,8 @@ export default function BillsTable({ bills, initial }: { bills: B[]; initial: { 
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
   const [pending, start] = useTransition();
   const [force, setForce] = useState(false);
-  const syncedSel = bills.filter(b => sel.has(b.id) && b.tallyStatus === 'Synced').length;
+  const syncedSel = bills.filter(b => sel.has(b.id) && isPushBlocked(b.tallyStatus)).length;
+  const confirmForce = () => !force || confirm('Force send? Bills already in Tally (or edited / needing a check) may be created AGAIN as duplicate vouchers. Continue?');
 
   const apply = (e?: React.FormEvent) => {
     e?.preventDefault();
@@ -28,15 +30,17 @@ export default function BillsTable({ bills, initial }: { bills: B[]; initial: { 
   const ids = [...sel];
 
   const push = async () => {
+    if (!confirmForce()) return;
     setMsg({ ok: true, text: 'Pushing to Tally…' });
     const res = await fetch('/api/tally', { method: 'POST', body: JSON.stringify({ ids, mode, force }), headers: { 'Content-Type': 'application/json' } });
     const j = await res.json();
     const sk = j.skipped?.length ? ` (skipped already-synced: ${j.skipped.join(', ')})` : '';
-    setMsg(j.ok ? { ok: true, text: `Tally accepted ${j.created} voucher(s).${sk}` } : { ok: false, text: j.error + sk });
-    if (j.ok) { setSel(new Set()); router.refresh(); }
+    setMsg(j.ok ? { ok: true, text: `Tally created ${j.created} of ${j.sent} voucher(s).${sk}` } : { ok: false, text: j.error + sk });
+    if (j.ok || j.partial) { setSel(new Set()); router.refresh(); }
   };
 
   const jsonSync = async () => {
+    if (!confirmForce()) return;
     setMsg({ ok: true, text: 'Sending JSON to Tally…' });
     const res = await fetch('/api/tally/json', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ type: 'sales', ids, force }) });
     const j = await res.json();
@@ -56,7 +60,7 @@ export default function BillsTable({ bills, initial }: { bills: B[]; initial: { 
           <input type="date" className="inp" value={f.to} onChange={e => setF({ ...f, to: e.target.value })} /></div>
         <div><label className="block text-xs font-semibold text-slate-500">TALLY</label>
           <select className="inp" value={f.status} onChange={e => setF({ ...f, status: e.target.value })}>
-            <option value="">All</option><option>Pending</option><option>Synced</option></select></div>
+            <option value="">All</option>{ALL_STATUSES.map(x => <option key={x}>{x}</option>)}</select></div>
         <button className="btn btn-primary">Filter</button>
         <button type="button" className="btn" onClick={() => { setF({ q: '', from: '', to: '', status: '' }); router.push('/bills'); }}>Reset</button>
       </form>
@@ -80,8 +84,8 @@ export default function BillsTable({ bills, initial }: { bills: B[]; initial: { 
         <button className="btn" disabled={!ids.length} onClick={jsonSync}>Sync JSON to Tally</button>
         {syncedSel > 0 && (
           <label className="flex items-center gap-1.5 rounded bg-amber-50 px-2 py-1 text-xs font-medium text-amber-800">
-            ⚠ {syncedSel} selected already Synced — skipped unless forced
-            <input type="checkbox" checked={force} onChange={e => setForce(e.target.checked)} /> force re-sync
+            ⚠ {syncedSel} selected already sent / edited / need check — skipped unless forced
+            <input type="checkbox" checked={force} onChange={e => setForce(e.target.checked)} /> force (may create duplicates in Tally)
           </label>
         )}
         {msg && <span className={`ml-2 font-medium ${msg.ok ? 'text-emerald-700' : 'text-red-700'}`}>{msg.text}</span>}
@@ -104,7 +108,7 @@ export default function BillsTable({ bills, initial }: { bills: B[]; initial: { 
                 <td className="max-w-xs truncate px-2 text-xs text-slate-600" title={b.branches}>{b.branches}</td>
                 <td className="px-2 num">{num(b.totalQty)}</td>
                 <td className="px-2 num font-semibold">{money(b.grandTotal)}</td>
-                <td className="px-2"><span className={`rounded px-2 py-0.5 text-xs font-semibold ${b.tallyStatus === 'Synced' ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-800'}`}>{b.tallyStatus}</span></td>
+                <td className="px-2"><span className={`whitespace-nowrap rounded px-2 py-0.5 text-xs font-semibold ${statusClass(b.tallyStatus)}`}>{b.tallyStatus}</span></td>
                 <td className="space-x-2 px-2 text-xs">
                   <Link className="text-brand underline" href={`/billing?bill=${b.billNo}`}>Open</Link>
                   <Link className="text-brand underline" href={`/print/${b.billNo}/a5`} target="_blank">A5</Link>

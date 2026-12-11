@@ -1,5 +1,6 @@
 import { db } from '../../lib/db';
 import BillsTable from './BillsTable';
+import { ALL_STATUSES } from '../../lib/tallyStatus';
 
 export const dynamic = 'force-dynamic';
 
@@ -19,7 +20,7 @@ export default async function BillsPage({ searchParams }: { searchParams: Promis
     ...(sp.from ? { gte: new Date(sp.from + 'T00:00:00Z') } : {}),
     ...(sp.to ? { lte: new Date(sp.to + 'T00:00:00Z') } : {}),
   };
-  if (sp.status === 'Pending' || sp.status === 'Synced') where.tallyStatus = sp.status;
+  if (sp.status && (ALL_STATUSES as readonly string[]).includes(sp.status)) where.tallyStatus = sp.status;
 
   const bills = await db.bill.findMany({
     where, orderBy: { billNo: 'desc' }, take: 500,
