@@ -161,3 +161,16 @@ export async function getPrintBill(billNo: number) {
     branches: b.branches.filter(x => x.qty > 0).map(x => ({ code: x.code, name: x.name, place: x.place, qty: x.qty })),
   };
 }
+
+/* ---------- Tally settings ---------- */
+export async function saveTallySettings(values: Record<string, string>): Promise<{ ok: boolean; error?: string }> {
+  const allowed = ['integrationId', 'tallyName', 'godown', 'branch', 'salesEndpoint', 'receiptEndpoint'];
+  try {
+    for (const key of allowed) {
+      const value = String(values[key] ?? '').trim();
+      await db.setting.upsert({ where: { key }, update: { value }, create: { key, value } });
+    }
+    revalidatePath('/admin');
+    return { ok: true };
+  } catch (e: any) { return { ok: false, error: e?.message ?? 'Failed' }; }
+}

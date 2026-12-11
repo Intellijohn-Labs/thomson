@@ -1,7 +1,8 @@
 'use client';
 import { useMemo, useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
-import { deleteRecord, saveRecord, type AdminModel } from '../actions';
+import { deleteRecord, saveRecord, saveTallySettings, type AdminModel } from '../actions';
+import { SETTING_DEFS, missingSettings, type TallySettings } from '../../lib/tallySettingsDefs';
 import type { BranchDTO, CustomerDTO, FeedDTO } from '../../lib/types';
 
 type Col = { key: string; label: string; type?: 'text' | 'number' | 'customer'; w?: string };
@@ -88,9 +89,39 @@ function Table({ model, cols, rows, blank, customers, search }: {
   );
 }
 
-const TABS = ['Customers', 'Branches', 'Feed Items'] as const;
+const TABS = ['Customers', 'Branches', 'Feed Items', 'Tally Settings'] as const;
 
-export default function AdminClient(p: { initialTab?: (typeof TABS)[number]; customers: CustomerDTO[]; branches: BranchDTO[]; feeds: FeedDTO[] }) {
+function TallySettingsForm({ initial }: { initial: TallySettings }) {
+  const router = useRouter();
+  const [v, setV] = useState(initial);
+  const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  const [pending, start] = useTransition();
+  const miss = (t: 'sales' | 'receipt') => missingSettings(t, v);
+  return (
+    <div className="max-w-2xl space-y-4">
+      <p className="text-sm text-slate-600">These values go into the Tally JSON files exactly as typed. Nothing is filled in for you: until a value is set, the export that needs it is blocked.</p>
+      {SETTING_DEFS.map(d => (
+        <div key={d.key}>
+          <label className="mb-1 flex items-center justify-between text-xs font-semibold uppercase tracking-wide text-slate-500">
+            <span>{d.label}</span>
+            <span className={`rounded px-1.5 py-0.5 normal-case ${v[d.key].trim() ? 'bg-brand-100 text-brand' : d.needed.startsWith('push') ? 'bg-slate-100 text-slate-500' : 'bg-orange-100 text-orange-800'}`}>
+              {v[d.key].trim() ? 'set' : d.needed.startsWith('push') ? 'needed to push' : `required for ${d.needed} export`}</span>
+          </label>
+          <input className="inp" value={v[d.key]} onChange={e => setV({ ...v, [d.key]: e.target.value })} />
+          <p className="mt-0.5 text-xs text-slate-500">{d.help}</p>
+        </div>
+      ))}
+      <div className="flex items-center gap-3">
+        <button className="btn btn-primary" disabled={pending} onClick={() => start(async () => {
+          const r = await saveTallySettings(v); setMsg(r.ok ? { ok: true, text: 'Saved.' } : { ok: false, text: r.error ?? 'Failed' }); router.refresh(); })}>Save settings</button>
+        {msg && <span className={`text-sm font-medium ${msg.ok ? 'text-brand' : 'text-red-700'}`}>{msg.text}</span>}
+        <span className="text-xs text-slate-500">Sales export: {miss('sales').length ? `blocked (missing ${miss('sales').join(', ')})` : 'ready'} · Receipt export: {miss('receipt').length ? `blocked (missing ${miss('receipt').join(', ')})` : 'ready'}</span>
+      </div>
+    </div>
+  );
+}
+
+export default function AdminClient(p: { initialTab?: (typeof TABS)[number]; settings: TallySettings; customers: CustomerDTO[]; branches: BranchDTO[]; feeds: FeedDTO[] }) {
   const [tab, setTab] = useState<(typeof TABS)[number]>(p.initialTab ?? 'Customers');
   const [search, setSearch] = useState('');
   return (
@@ -100,7 +131,7 @@ export default function AdminClient(p: { initialTab?: (typeof TABS)[number]; cus
           <button key={t} onClick={() => { setTab(t); setSearch(''); }}
             className={`rounded px-4 py-1.5 font-semibold ${tab === t ? 'bg-brand text-white' : 'hover:bg-slate-100'}`}>{t}</button>
         ))}
-        <input className="inp ml-auto w-64" placeholder="Search…" value={search} onChange={e => setSearch(e.target.value)} />
+        {tab !== 'Tally Settings' && <input className="inp ml-auto w-64" placeholder="Search…" value={search} onChange={e => setSearch(e.target.value)} />}
       </div>
       <div className="card p-3">
         {tab === 'Customers' && (
@@ -116,6 +147,7 @@ export default function AdminClient(p: { initialTab?: (typeof TABS)[number]; cus
             cols={[{ key: 'code', label: 'Code', w: '90px' }, { key: 'name', label: 'Branch Name' }, { key: 'place', label: 'Place' },
               { key: 'customerId', label: 'Parent Customer', type: 'customer' }, { key: 'tallyLedger', label: 'Tally Ledger Name' }]} />
         )}
+        {tab === 'Tally Settings' && <TallySettingsForm initial={p.settings} />}
         {tab === 'Feed Items' && (
           <Table model="feed" rows={p.feeds} customers={p.customers} search={search}
             blank={{ name: '', rate: 0, bagWeight: 50, tallyStockItem: '', sortOrder: p.feeds.length, productCode: '', unit: 'BAGS', gstRate: 0 }}

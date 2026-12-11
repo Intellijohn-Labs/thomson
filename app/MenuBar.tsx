@@ -15,6 +15,7 @@ const MENUS: { id: string; label: string; items: Item[] }[] = [
     { label: 'Bills: Tally XML export / push', href: '/bills' },
     { label: 'Bills: Tally JSON export / sync', href: '/bills' },
     { label: 'Receipts: Tally JSON export / sync', href: '/receipts' },
+    { label: 'Tally Settings', href: '/admin?tab=tally' },
   ] },
 ];
 

@@ -19,19 +19,3 @@ export const TALLY = {
   godown: 'Main Location',
 };
 
-// Tally JSON integration (Sales.json / receipt.json formats). Confirm these values with the Tally team.
-export const TALLY_JSON = {
-  godown: 'Main Location',   // Sales.json "godown"
-  branch: 'Main',            // Sales.json "branch"
-  // How TCS is sent in Sales.json:
-  //  'otherCharges'  -> bill.tcs goes in top-level "otherCharges"
-  //  'serviceLedger' -> bill.tcs goes in as an extra item line (like FREIGHT CHARGES) with serviceLedger = tcsLedger
-  tcsMode: 'otherCharges' as 'otherCharges' | 'serviceLedger',
-  tcsLedger: 'TCS RECEIVABLE',
-  tcsProductName: 'TCS',
-  tcsProductCode: '',
-  defaultBankLedger: 'Bank',
-  defaultCashLedger: 'Cash',
-  integrationId: Number(process.env.TALLY_INTEGRATION_ID || 0), // receipt.json "tally_integration_id"
-  companyName: process.env.TALLY_COMPANY || '',                  // receipt.json "tally_name"
-};

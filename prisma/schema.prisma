@@ -109,4 +109,20 @@ model Receipt {
   tallyStatus    String    @default("Pending")
   tallyMasterId  String?
   createdAt      DateTime  @default(now())
+  allocations    ReceiptAllocation[]
+}
+
+// One receipt can settle several bills. Sum of allocations must equal Receipt.amount (enforced in code).
+model ReceiptAllocation {
+  id            Int     @id @default(autoincrement())
+  receiptId     Int
+  receipt       Receipt @relation(fields: [receiptId], references: [id], onDelete: Cascade)
+  billReference String
+  amount        Float
+}
+
+// Editable key/value settings (Tally export values). Empty means "not set yet".
+model Setting {
+  key   String @id
+  value String @default("")
 }

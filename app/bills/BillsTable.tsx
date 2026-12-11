@@ -4,6 +4,7 @@ import { useRouter } from 'next/navigation';
 import { useState, useTransition } from 'react';
 import { fmtDate, money, num } from '../../lib/format';
 import { setTallyStatus } from '../actions';
+import { downloadTallyJson } from '../../lib/clientDownload';
 import { ALL_STATUSES, TS, isPushBlocked, statusClass } from '../../lib/tallyStatus';
 
 type B = { id: number; billNo: number; date: string; customer: string; branches: string; totalQty: number; grandTotal: number; tallyStatus: string };
@@ -80,7 +81,7 @@ export default function BillsTable({ bills, initial }: { bills: B[]; initial: { 
         <button className="btn" disabled={!ids.length || pending}
           onClick={() => start(async () => { await setTallyStatus(ids, 'Pending'); setSel(new Set()); })}>Mark Pending</button>
         <span className="mx-1 h-6 border-l border-slate-300" />
-        <a className={`btn ${!ids.length ? 'pointer-events-none opacity-50' : ''}`} href={`/api/tally/json?type=sales&ids=${ids.join(',')}`}>⬇ Download Tally JSON</a>
+        <button className="btn" disabled={!ids.length} onClick={async () => { const r = await downloadTallyJson('sales', ids); setMsg(r.ok ? { ok: true, text: 'Sales.json downloaded.' } : { ok: false, text: r.error ?? 'Export failed' }); }}>⬇ Download Tally JSON</button>
         <button className="btn" disabled={!ids.length} onClick={jsonSync}>Sync JSON to Tally</button>
         {syncedSel > 0 && (
           <label className="flex items-center gap-1.5 rounded bg-amber-50 px-2 py-1 text-xs font-medium text-amber-800">
