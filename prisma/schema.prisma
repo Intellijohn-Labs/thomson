@@ -2,10 +2,10 @@ generator client {
   provider = "prisma-client-js"
 }
 
-// Switch to provider = "postgresql" (and a Supabase URL) to upgrade later.
 datasource db {
-  provider = "sqlite"
-  url      = env("DATABASE_URL")
+  provider = "postgresql"
+  url       = env("DATABASE_URL") // Supabase pooled connection (used by the app)
+  directUrl = env("DIRECT_URL")   // Supabase direct/session connection (used to create tables)
 }
 
 model Customer {

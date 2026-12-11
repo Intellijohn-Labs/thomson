@@ -12,8 +12,8 @@ export default async function BillsPage({ searchParams }: { searchParams: Promis
     const no = Number(q);
     where.OR = [
       ...(Number.isInteger(no) ? [{ billNo: no }] : []),
-      { customer: { name: { contains: q } } },
-      { branches: { some: { OR: [{ name: { contains: q } }, { code: { contains: q } }] } } },
+      { customer: { name: { contains: q, mode: 'insensitive' as const } } },
+      { branches: { some: { OR: [{ name: { contains: q, mode: 'insensitive' as const } }, { code: { contains: q } }] } } },
     ];
   }
   if (sp.from || sp.to) where.date = {
