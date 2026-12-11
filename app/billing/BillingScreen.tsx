@@ -212,6 +212,14 @@ export default function BillingScreen(props: {
     return () => { delete document.body.dataset.billDirty; };
   }, [dirty]);
 
+  // Tools > Print (other paper sizes) opens the Print window
+  const openPrintRef = useRef(openPrint); openPrintRef.current = openPrint;
+  useEffect(() => {
+    const h = () => { openPrintRef.current(); };
+    window.addEventListener('thomson:print-window', h);
+    return () => window.removeEventListener('thomson:print-window', h);
+  }, []);
+
   // global shortcuts
   const printOpenRef = useRef(false); printOpenRef.current = printData !== null;
   const saveRef = useRef(save); saveRef.current = save;
@@ -386,7 +394,7 @@ export default function BillingScreen(props: {
                 <button style={{ width: 50 }} title="Next bill" aria-label="Next bill" onClick={() => go('next')}>&#9654;</button>
                 <button style={{ width: 52 }} onClick={() => printPage('dot', true)}>Dot<br /><u>M</u>atrix<br />Printer</button>
                 <button style={{ width: 50 }} onClick={() => printPage('a5', false)}>A5 Bill<br />View</button>
-                <button style={{ width: 50 }} onClick={openPrint}>A5 Bill<br /><u>P</u>rint</button>
+                <button style={{ width: 50 }} onClick={() => printPage('a5', true)}>A5 Bill<br /><u>P</u>rint</button>
                 <button style={{ width: 50 }} title="Close (new blank bill, F2)" aria-label="Close" onClick={() => newBill()}>&#9746;</button>
               </div>
 

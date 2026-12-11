@@ -2,7 +2,7 @@
 import { usePathname, useRouter } from 'next/navigation';
 import { useCallback, useEffect, useRef, useState } from 'react';
 
-type Item = { label: string; href: string; hint?: string } | 'sep';
+type Item = { label: string; href: string; hint?: string; action?: 'print' } | 'sep';
 const MENUS: { label: string; items: Item[] }[] = [
   { label: 'File', items: [
     { label: 'New Credit Sales Bill', href: '/billing', hint: 'F4' },
@@ -20,6 +20,8 @@ const MENUS: { label: string; items: Item[] }[] = [
     { label: 'Bills', href: '/bills' },
   ] },
   { label: 'Tools', items: [
+    { label: 'Print Bill (other paper sizes)...', href: '/billing', action: 'print' },
+    'sep',
     { label: 'Send to Tally (Bills)', href: '/bills' },
     { label: 'Send to Tally (Receipts)', href: '/receipts' },
     { label: 'Tally Settings', href: '/admin?tab=tally' },
@@ -31,6 +33,16 @@ export default function MenuBar({ company }: { company: string }) {
   const path = usePathname();
   const [open, setOpen] = useState<string | null>(null);
   const ref = useRef<HTMLDivElement>(null);
+
+  const run = (it: { href: string; action?: 'print' }) => {
+    if (it.action === 'print') {
+      setOpen(null);
+      if (path.startsWith('/billing')) window.dispatchEvent(new Event('thomson:print-window'));
+      else alert('Open a bill on the Credit Sales screen first, then choose this again.');
+      return;
+    }
+    go(it.href);
+  };
 
   const go = useCallback((href: string) => {
     setOpen(null);
@@ -65,7 +77,7 @@ export default function MenuBar({ company }: { company: string }) {
             {open === m.label && (
               <div className="drop">
                 {m.items.map((it, i) => it === 'sep' ? <hr key={i} /> : (
-                  <button key={it.label} onClick={() => go(it.href)}><span>{it.label}</span><span>{it.hint ?? ''}</span></button>
+                  <button key={it.label} onClick={() => run(it)}><span>{it.label}</span><span>{it.hint ?? ''}</span></button>
                 ))}
               </div>
             )}
