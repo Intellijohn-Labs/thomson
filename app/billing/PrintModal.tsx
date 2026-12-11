@@ -165,7 +165,7 @@ export default function PrintModal({ bill, onClose }: { bill: PrintBill; onClose
             <p className="text-xs text-slate-500">Settings are remembered for next time · Ctrl+P prints · Esc closes</p>
           </div>
           <div className="ml-auto flex gap-2">
-            <button className="whitespace-nowrap rounded-md bg-emerald-600 px-5 py-2 text-sm font-semibold text-white hover:bg-emerald-700" onClick={() => window.print()}>🖨 Print</button>
+            <button autoFocus className="whitespace-nowrap rounded-md bg-emerald-600 px-5 py-2 text-sm font-semibold text-white hover:bg-emerald-700" onClick={() => window.print()}>🖨 Print</button>
             <button className="whitespace-nowrap rounded-md border border-slate-300 px-4 py-2 text-sm font-medium hover:bg-slate-50" onClick={onClose}>Close</button>
           </div>
         </div>

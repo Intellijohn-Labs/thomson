@@ -12,6 +12,6 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
     db.branch.findMany({ orderBy: { code: 'asc' } }),
     db.feedItem.findMany({ orderBy: { sortOrder: 'asc' } }),
   ]);
-  const initialTab = tab === 'branches' ? 'Branches' : tab === 'feeds' ? 'Feed Items' : tab === 'tally' ? 'Tally Settings' : 'Customers';
+  const initialTab = tab === 'branches' ? 'Branches' : tab === 'feeds' ? 'Items' : tab === 'tally' ? 'Tally' : 'Customers';
   return <AdminClient key={initialTab} initialTab={initialTab} settings={settings} customers={customers} branches={branches} feeds={feeds} />;
 }
