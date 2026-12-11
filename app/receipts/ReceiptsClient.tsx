@@ -71,14 +71,14 @@ export default function ReceiptsClient(p: {
 
   const actions = (
     <>
-      <Btn variant="primary" icon="save" disabled={pending} onClick={add}>Save Receipt</Btn>
+      <Btn variant="primary" icon="save" loading={pending} onClick={add}>Save Receipt</Btn>
       <Btn icon="plus" onClick={addAlloc}>Add Bill Row</Btn>
       <span className="mx-1 hidden h-6 w-px bg-slate-200 sm:block" />
       <Btn icon="send" disabled={none} onClick={sync}>Send to Tally</Btn>
       <Btn icon="download" disabled={none} onClick={download}>Save Tally File</Btn>
       <span className="mx-1 hidden h-6 w-px bg-slate-200 sm:block" />
-      <Btn icon="check" disabled={none || pending} onClick={() => mark('Synced')}>Mark as Sent</Btn>
-      <Btn icon="undo" disabled={none || pending} onClick={() => mark('Pending')}>Mark as Not Sent</Btn>
+      <Btn icon="check" loading={pending} disabled={none} onClick={() => mark('Synced')}>Mark as Sent</Btn>
+      <Btn icon="undo" loading={pending} disabled={none} onClick={() => mark('Pending')}>Mark as Not Sent</Btn>
       <Btn icon="x" className="ml-auto" aria-label="Close" onClick={() => router.push('/billing')}>Close</Btn>
     </>
   );

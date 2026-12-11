@@ -1,4 +1,5 @@
 import { db } from '../../lib/db';
+import { getCustomerNames } from '../../lib/masters';
 import { toInputDate } from '../../lib/format';
 import ReceiptsClient from './ReceiptsClient';
 
@@ -7,7 +8,7 @@ export const dynamic = 'force-dynamic';
 export default async function ReceiptsPage() {
   const [receipts, customers, bills] = await Promise.all([
     db.receipt.findMany({ orderBy: { id: 'desc' }, take: 300, include: { customer: { select: { name: true } }, allocations: { orderBy: { id: 'asc' } } } }),
-    db.customer.findMany({ orderBy: { name: 'asc' }, select: { id: true, name: true } }),
+    getCustomerNames(),
     db.bill.findMany({ orderBy: { billNo: 'desc' }, take: 500, select: { billNo: true, customerId: true, grandTotal: true } }),
   ]);
   return (

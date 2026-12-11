@@ -1,4 +1,5 @@
 import { PrismaClient } from '@prisma/client';
+// One PrismaClient per server instance (reused by every request / hot reload), so connections are not reopened each time.
 const g = globalThis as unknown as { prisma?: PrismaClient };
 export const db = g.prisma ?? new PrismaClient();
-if (process.env.NODE_ENV !== 'production') g.prisma = db;
+g.prisma = db;

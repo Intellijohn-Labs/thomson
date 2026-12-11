@@ -57,6 +57,11 @@ export default function MenuBar({ company }: { company: string }) {
     router.push(href);
   }, [path, router]);
 
+  // warm up every menu destination so page changes feel instant
+  useEffect(() => {
+    MENUS.forEach(m => m.items.forEach(it => { if (it !== 'sep' && !it.action) router.prefetch(it.href); }));
+  }, [router]);
+
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') { setOpen(null); setDrawer(false); }

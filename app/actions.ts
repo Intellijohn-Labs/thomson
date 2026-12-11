@@ -2,7 +2,8 @@
 import { db } from '../lib/db';
 import { r2 } from '../lib/format';
 import type { BillDTO, SavePayload } from '../lib/types';
-import { revalidatePath } from 'next/cache';
+import { revalidatePath, revalidateTag } from 'next/cache';
+import { MASTERS_TAG } from '../lib/masters';
 import { TS } from '../lib/tallyStatus';
 
 const FIRST_BILL_NO = 14738;
@@ -41,6 +42,12 @@ export async function navBill(kind: 'first' | 'last' | 'prev' | 'next', current?
   return (await db.bill.findFirst({ where: { billNo: { gt: current } }, orderBy: { billNo: 'asc' } }))?.billNo ?? null;
 }
 
+/** Previous/next bill in one server call (finds the bill number, then loads that bill). */
+export async function getNavBill(kind: 'prev' | 'next', current?: number): Promise<BillDTO | null> {
+  const no = await navBill(kind, current);
+  return no == null ? null : getBillByNo(no);
+}
+
 export async function saveBill(p: SavePayload): Promise<{ ok: true; billNo: number } | { ok: false; error: string }> {
   try {
     if (!p.customerId) return { ok: false, error: 'Select a customer.' };
@@ -48,8 +55,10 @@ export async function saveBill(p: SavePayload): Promise<{ ok: true; billNo: numb
     const branches = p.branches.filter(b => b.branchId && b.qty > 0);
     if (!items.length) return { ok: false, error: 'Enter quantity for at least one feed item.' };
 
-    const feeds = await db.feedItem.findMany({ where: { id: { in: items.map(i => i.feedItemId) } } });
-    const brs = await db.branch.findMany({ where: { id: { in: branches.map(b => b.branchId) } } });
+    const [feeds, brs] = await Promise.all([
+      db.feedItem.findMany({ where: { id: { in: items.map(i => i.feedItemId) } } }),
+      db.branch.findMany({ where: { id: { in: branches.map(b => b.branchId) } } }),
+    ]);
 
     const itemRows = items.map(i => {
       const f = feeds.find(x => x.id === i.feedItemId)!;
@@ -129,7 +138,7 @@ export async function saveRecord(model: AdminModel, row: Record<string, any>): P
     const d: any = m.delegate();
     if (row.id) await d.update({ where: { id: row.id }, data });
     else await d.create({ data });
-    revalidatePath('/admin'); revalidatePath('/billing');
+    revalidateTag(MASTERS_TAG); revalidatePath('/admin'); revalidatePath('/billing');
     return { ok: true };
   } catch (e: any) {
     return { ok: false, error: e?.code === 'P2002' ? 'Duplicate value (branch code must be unique).' : e?.message ?? 'Failed' };
@@ -139,7 +148,7 @@ export async function saveRecord(model: AdminModel, row: Record<string, any>): P
 export async function deleteRecord(model: AdminModel, id: number): Promise<{ ok: boolean; error?: string }> {
   try {
     await (MODELS[model].delegate() as any).delete({ where: { id } });
-    revalidatePath('/admin'); revalidatePath('/billing');
+    revalidateTag(MASTERS_TAG); revalidatePath('/admin'); revalidatePath('/billing');
     return { ok: true };
   } catch (e: any) {
     return { ok: false, error: e?.code === 'P2003' ? 'Cannot delete: this record is used by saved bills.' : e?.message ?? 'Failed' };

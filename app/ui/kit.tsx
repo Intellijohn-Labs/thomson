@@ -1,7 +1,7 @@
 'use client';
 // Shared look for every page: page shell with sticky action bar, cards, fields, buttons with icons, toasts.
 // Visual only - no business logic lives here (useStatus / DateInp keep the behaviour the pages already had).
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 
 /* ---------- dates typed as dd/mm/yyyy ---------- */
 export const dmy = (iso: string) => { if (!iso) return ''; const [y, m, d] = iso.split('-'); return `${d}/${m}/${y}`; };
@@ -36,10 +36,34 @@ export const Icon = ({ name, className = 'h-4 w-4' }: { name: keyof typeof PATHS
 );
 
 /* ---------- buttons ---------- */
-type BtnProps = React.ButtonHTMLAttributes<HTMLButtonElement> & { icon?: string; variant?: 'default' | 'primary' | 'danger' };
-export const Btn = React.forwardRef<HTMLButtonElement, BtnProps>(function Btn({ icon, variant = 'default', className = '', children, ...rest }, ref) {
+export const Spinner = ({ className = 'h-4 w-4' }: { className?: string }) => (
+  <svg viewBox="0 0 24 24" fill="none" className={`animate-spin ${className}`} aria-hidden="true">
+    <circle cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="3" opacity="0.25" />
+    <path d="M22 12a10 10 0 0 0-10-10" stroke="currentColor" strokeWidth="3" strokeLinecap="round" />
+  </svg>
+);
+type BtnProps = React.ButtonHTMLAttributes<HTMLButtonElement> & { icon?: string; variant?: 'default' | 'primary' | 'danger'; loading?: boolean };
+/** Shows a spinner and is disabled while `loading` is true, or while its async onClick is still running (instant tap feedback). */
+export const Btn = React.forwardRef<HTMLButtonElement, BtnProps>(function Btn({ icon, variant = 'default', loading, disabled, onClick, className = '', children, ...rest }, ref) {
+  const [running, setRunning] = useState(false);
+  const mounted = useRef(true);
+  useEffect(() => { mounted.current = true; return () => { mounted.current = false; }; }, []);
   const v = variant === 'primary' ? 'btn-primary' : variant === 'danger' ? 'btn-danger' : '';
-  return <button ref={ref} type="button" className={`btn ${v} ${className}`} {...rest}>{icon && <Icon name={icon} />}{children}</button>;
+  const busy = !!loading || running;
+  const click = (e: React.MouseEvent<HTMLButtonElement>) => {
+    if (busy) return;
+    const r: unknown = onClick?.(e);
+    if (r && typeof (r as Promise<unknown>).then === 'function') {
+      setRunning(true);
+      const done = () => { if (mounted.current) setRunning(false); };
+      (r as Promise<unknown>).then(done, done);
+    }
+  };
+  return (
+    <button ref={ref} type="button" className={`btn ${v} ${className}`} disabled={disabled || busy} aria-busy={busy || undefined} onClick={click} {...rest}>
+      {busy ? <Spinner /> : icon && <Icon name={icon} />}{children}
+    </button>
+  );
 });
 
 /* ---------- layout ---------- */

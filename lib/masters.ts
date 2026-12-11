@@ -1,0 +1,16 @@
+import { unstable_cache } from 'next/cache';
+import { db } from './db';
+
+/**
+ * Master lists (customers, branches, feed items) change rarely, so they are cached on the server and
+ * only re-read after an admin save/delete (which calls revalidateTag(MASTERS_TAG)) or after an hour.
+ */
+export const MASTERS_TAG = 'masters';
+const opt = { tags: [MASTERS_TAG], revalidate: 3600 };
+
+export const getCustomers = unstable_cache(() => db.customer.findMany({ orderBy: { name: 'asc' } }), ['customers-by-name'], opt);
+export const getBranchesByName = unstable_cache(() => db.branch.findMany({ orderBy: { name: 'asc' } }), ['branches-by-name'], opt);
+export const getBranchesByCode = unstable_cache(() => db.branch.findMany({ orderBy: { code: 'asc' } }), ['branches-by-code'], opt);
+export const getFeeds = unstable_cache(() => db.feedItem.findMany({ orderBy: { sortOrder: 'asc' } }), ['feeds'], opt);
+export const getCustomerNames = unstable_cache(
+  () => db.customer.findMany({ orderBy: { name: 'asc' }, select: { id: true, name: true } }), ['customer-names'], opt);

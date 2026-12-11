@@ -2,7 +2,7 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { num, r2, todayInput } from '../../lib/format';
 import type { BillDTO, BranchDTO, CustomerDTO, FeedDTO } from '../../lib/types';
-import { deleteBill, getBillByNo, getPrintBill, navBill, saveBill } from '../actions';
+import { deleteBill, getBillByNo, getNavBill, getPrintBill, saveBill } from '../actions';
 import PrintModal from './PrintModal';
 import { statusClass, statusLabel } from '../../lib/tallyStatus';
 import type { PrintBill } from '../../lib/dotmatrix';
@@ -135,13 +135,12 @@ export default function BillingScreen(props: {
   }, [freshFeeds]);
 
   const go = async (kind: 'prev' | 'next') => {
-    const target = await navBill(kind, billId ? billNo : undefined);
-    if (target == null) {
+    const b = await getNavBill(kind, billId ? billNo : undefined);
+    if (!b) {
       if (kind === 'next') return newBill();
       return setMsg({ type: 'err', text: 'There is no earlier bill.' });
     }
-    const b = await getBillByNo(target);
-    if (b) loadBill(b);
+    loadBill(b);
   };
 
   useEffect(() => { if (props.initialBill) loadBill(props.initialBill); }, []); // eslint-disable-line react-hooks/exhaustive-deps

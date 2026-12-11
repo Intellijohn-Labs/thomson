@@ -43,9 +43,9 @@ function Master({ title, model, cols, rows, blank, customers }: {
 
   const actions = (
     <>
-      <Btn variant="primary" icon="save" disabled={pending} onClick={save}>Save</Btn>
+      <Btn variant="primary" icon="save" loading={pending} onClick={save}>Save</Btn>
       <Btn icon="plus" onClick={() => setCur(blank)}>New</Btn>
-      <Btn variant="danger" icon="trash" disabled={!editing || pending} onClick={del}>Delete</Btn>
+      <Btn variant="danger" icon="trash" loading={pending} disabled={!editing} onClick={del}>Delete</Btn>
       <Btn icon="x" className="ml-auto" aria-label="Close" onClick={() => router.push('/billing')}>Close</Btn>
     </>
   );
@@ -107,7 +107,7 @@ function TallySettingsForm({ initial }: { initial: TallySettings }) {
   });
   const actions = (
     <>
-      <Btn variant="primary" icon="save" disabled={pending} onClick={save}>Save Settings</Btn>
+      <Btn variant="primary" icon="save" loading={pending} onClick={save}>Save Settings</Btn>
       <Btn icon="x" className="ml-auto" aria-label="Close" onClick={() => router.push('/billing')}>Close</Btn>
     </>
   );

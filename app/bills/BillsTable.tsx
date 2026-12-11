@@ -62,8 +62,8 @@ export default function BillsTable({ bills, initial }: { bills: B[]; initial: { 
       <Btn icon="send" disabled={none} onClick={sendXml}>Send to Tally (XML)</Btn>
       <Btn icon="download" disabled={none} onClick={xmlFile}>Save XML File</Btn>
       <span className="mx-1 hidden h-6 w-px bg-slate-200 sm:block" />
-      <Btn icon="check" disabled={none || pending} onClick={() => mark('Synced')}>Mark as Sent</Btn>
-      <Btn icon="undo" disabled={none || pending} onClick={() => mark('Pending')}>Mark as Not Sent</Btn>
+      <Btn icon="check" loading={pending} disabled={none} onClick={() => mark('Synced')}>Mark as Sent</Btn>
+      <Btn icon="undo" loading={pending} disabled={none} onClick={() => mark('Pending')}>Mark as Not Sent</Btn>
       <Btn icon="x" className="ml-auto" aria-label="Close" onClick={() => router.push('/billing')}>Close</Btn>
     </>
   );
