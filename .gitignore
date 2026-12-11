@@ -7,3 +7,6 @@ next-env.d.ts
 .env.*
 *.tsbuildinfo
 prisma/backups/
+*.png
+*.jpg
+*.jpeg
