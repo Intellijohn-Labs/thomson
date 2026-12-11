@@ -28,9 +28,17 @@ export async function GET(req: NextRequest) {
 
 /** Push to Tally (HTTP-XML on localhost:9000) and mark the bills Synced on success. */
 export async function POST(req: NextRequest) {
-  const { ids, mode } = await req.json();
-  const bills = await load(ids ?? []);
-  if (!bills.length) return NextResponse.json({ ok: false, error: 'No bills selected' }, { status: 400 });
+  const { ids, mode, force } = await req.json();
+  const selected = await load(ids ?? []);
+  if (!selected.length) return NextResponse.json({ ok: false, error: 'No bills selected' }, { status: 400 });
+  // Skip bills already marked Synced (unless force) so a re-push cannot create duplicate vouchers in Tally.
+  const synced = await db.bill.findMany({ where: { id: { in: selected.map(b => b.id!) }, tallyStatus: 'Synced' }, select: { id: true, billNo: true } });
+  const syncedIds = new Set(force ? [] : synced.map(b => b.id));
+  const skipped = force ? [] : synced.map(b => String(b.billNo));
+  const bills = selected.filter(b => !syncedIds.has(b.id!));
+  if (!bills.length) {
+    return NextResponse.json({ ok: false, error: 'All selected bills are already Synced. Tick "force" to send them again.', skipped });
+  }
   const xml = buildTallyXml(bills, parseMode(mode), process.env.TALLY_COMPANY || undefined);
   try {
     const res = await fetch(process.env.TALLY_URL || 'http://localhost:9000', {
@@ -42,9 +50,9 @@ export async function POST(req: NextRequest) {
     const lineErr = /<LINEERROR>([^<]*)<\/LINEERROR>/.exec(text)?.[1];
     if (res.ok && created > 0 && errors === 0) {
       await db.bill.updateMany({ where: { id: { in: bills.map(b => b.id!) } }, data: { tallyStatus: 'Synced' } });
-      return NextResponse.json({ ok: true, created });
+      return NextResponse.json({ ok: true, created, skipped });
     }
-    return NextResponse.json({ ok: false, error: lineErr || `Tally responded: created=${created}, errors=${errors}`, raw: text.slice(0, 500) });
+    return NextResponse.json({ ok: false, error: lineErr || `Tally responded: created=${created}, errors=${errors}`, raw: text.slice(0, 500), skipped });
   } catch {
     return NextResponse.json({ ok: false, error: 'Cannot reach Tally at ' + (process.env.TALLY_URL || 'localhost:9000') + '. Is TallyPrime open with the company loaded and ODBC/HTTP port 9000 enabled?' });
   }

@@ -29,9 +29,10 @@ export default function BillsTable({ bills, initial }: { bills: B[]; initial: { 
 
   const push = async () => {
     setMsg({ ok: true, text: 'Pushing to Tally…' });
-    const res = await fetch('/api/tally', { method: 'POST', body: JSON.stringify({ ids, mode }), headers: { 'Content-Type': 'application/json' } });
+    const res = await fetch('/api/tally', { method: 'POST', body: JSON.stringify({ ids, mode, force }), headers: { 'Content-Type': 'application/json' } });
     const j = await res.json();
-    setMsg(j.ok ? { ok: true, text: `Tally accepted ${j.created} voucher(s).` } : { ok: false, text: j.error });
+    const sk = j.skipped?.length ? ` (skipped already-synced: ${j.skipped.join(', ')})` : '';
+    setMsg(j.ok ? { ok: true, text: `Tally accepted ${j.created} voucher(s).${sk}` } : { ok: false, text: j.error + sk });
     if (j.ok) { setSel(new Set()); router.refresh(); }
   };
 

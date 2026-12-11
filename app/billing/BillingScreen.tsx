@@ -169,10 +169,15 @@ export default function BillingScreen(props: {
   };
 
   // global shortcuts
+  const printOpenRef = useRef(false); printOpenRef.current = printData !== null;
   const saveRef = useRef(save); saveRef.current = save;
   const newRef = useRef(newBill); newRef.current = newBill;
   useEffect(() => {
     const h = (e: KeyboardEvent) => {
+      if (printOpenRef.current) { // print modal open: Ctrl+S / F2 / F3 / F4 do nothing (and no browser default)
+        if (((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') || ['F2', 'F3', 'F4'].includes(e.key)) e.preventDefault();
+        return;
+      }
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') { e.preventDefault(); saveRef.current(); }
       else if (e.key === 'F2') { e.preventDefault(); newRef.current(); }
     };
