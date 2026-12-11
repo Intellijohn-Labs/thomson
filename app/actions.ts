@@ -1,0 +1,159 @@
+'use server';
+import { db } from '../lib/db';
+import { r2 } from '../lib/format';
+import type { BillDTO, SavePayload } from '../lib/types';
+import { revalidatePath } from 'next/cache';
+
+const FIRST_BILL_NO = 14738;
+
+export async function getNextBillNo(): Promise<number> {
+  const last = await db.bill.aggregate({ _max: { billNo: true } });
+  return last._max.billNo ? last._max.billNo + 1 : FIRST_BILL_NO;
+}
+
+function toDTO(b: any): BillDTO {
+  return {
+    id: b.id, billNo: b.billNo, date: b.date.toISOString().slice(0, 10), customerId: b.customerId,
+    remarks: b.remarks, tcsRate: b.tcsRate, tcs: b.tcs, totalQty: b.totalQty, totalAmount: b.totalAmount,
+    grandTotal: b.grandTotal, tallyStatus: b.tallyStatus,
+    items: b.items.map((i: any) => ({ feedItemId: i.feedItemId, name: i.name, qty: i.qty, rate: i.rate })),
+    branches: b.branches.map((x: any) => ({ branchId: x.branchId, code: x.code, name: x.name, qty: x.qty })),
+  };
+}
+
+export async function getBillByNo(billNo: number): Promise<BillDTO | null> {
+  const b = await db.bill.findUnique({
+    where: { billNo }, include: { items: { orderBy: { id: 'asc' } }, branches: { orderBy: { id: 'asc' } } },
+  });
+  return b ? toDTO(b) : null;
+}
+
+/** Returns the bill number to jump to, or null if none. */
+export async function navBill(kind: 'first' | 'last' | 'prev' | 'next', current?: number): Promise<number | null> {
+  if (kind === 'first') return (await db.bill.findFirst({ orderBy: { billNo: 'asc' } }))?.billNo ?? null;
+  if (kind === 'last') return (await db.bill.findFirst({ orderBy: { billNo: 'desc' } }))?.billNo ?? null;
+  if (kind === 'prev') {
+    const where = current ? { billNo: { lt: current } } : {};
+    return (await db.bill.findFirst({ where, orderBy: { billNo: 'desc' } }))?.billNo ?? null;
+  }
+  if (!current) return null;
+  return (await db.bill.findFirst({ where: { billNo: { gt: current } }, orderBy: { billNo: 'asc' } }))?.billNo ?? null;
+}
+
+export async function saveBill(p: SavePayload): Promise<{ ok: true; billNo: number } | { ok: false; error: string }> {
+  try {
+    if (!p.customerId) return { ok: false, error: 'Select a customer.' };
+    const items = p.items.filter(i => i.qty > 0);
+    const branches = p.branches.filter(b => b.branchId && b.qty > 0);
+    if (!items.length) return { ok: false, error: 'Enter quantity for at least one feed item.' };
+
+    const feeds = await db.feedItem.findMany({ where: { id: { in: items.map(i => i.feedItemId) } } });
+    const brs = await db.branch.findMany({ where: { id: { in: branches.map(b => b.branchId) } } });
+
+    const itemRows = items.map(i => {
+      const f = feeds.find(x => x.id === i.feedItemId)!;
+      return { feedItemId: f.id, name: f.name, tallyStockItem: f.tallyStockItem, qty: i.qty, rate: i.rate, amount: r2(i.qty * i.rate) };
+    });
+    const branchRows = branches.map(b => {
+      const x = brs.find(y => y.id === b.branchId)!;
+      return { branchId: x.id, code: x.code, name: x.name, place: x.place, tallyLedger: x.tallyLedger, qty: b.qty };
+    });
+    const totalQty = itemRows.reduce((s, i) => s + i.qty, 0);
+    const totalAmount = r2(itemRows.reduce((s, i) => s + i.amount, 0));
+    const tcs = r2(p.tcs);
+    const grandTotal = Math.round(totalAmount + tcs);
+    const data = {
+      date: new Date(p.date + 'T00:00:00.000Z'), customerId: p.customerId, remarks: p.remarks,
+      totalQty, totalAmount, tcsRate: p.tcsRate, tcs, grandTotal,
+    };
+
+    const billNo = await db.$transaction(async tx => {
+      if (p.id) {
+        await tx.billItem.deleteMany({ where: { billId: p.id } });
+        await tx.billBranch.deleteMany({ where: { billId: p.id } });
+        const b = await tx.bill.update({
+          where: { id: p.id },
+          data: { ...data, tallyStatus: 'Pending', items: { create: itemRows }, branches: { create: branchRows } },
+        });
+        return b.billNo;
+      }
+      const max = await tx.bill.aggregate({ _max: { billNo: true } });
+      const next = max._max.billNo ? max._max.billNo + 1 : FIRST_BILL_NO;
+      const b = await tx.bill.create({
+        data: { ...data, billNo: next, items: { create: itemRows }, branches: { create: branchRows } },
+      });
+      return b.billNo;
+    });
+    revalidatePath('/bills');
+    return { ok: true, billNo };
+  } catch (e: any) {
+    return { ok: false, error: e?.message ?? 'Save failed' };
+  }
+}
+
+export async function deleteBill(id: number) {
+  await db.bill.delete({ where: { id } });
+  revalidatePath('/bills');
+}
+
+export async function setTallyStatus(ids: number[], status: 'Pending' | 'Synced') {
+  await db.bill.updateMany({ where: { id: { in: ids } }, data: { tallyStatus: status } });
+  revalidatePath('/bills');
+}
+
+/* ---------- Admin CRUD (whitelisted) ---------- */
+const MODELS = {
+  customer: { delegate: () => db.customer, fields: ['name', 'address', 'place', 'gstin', 'phone', 'tallyLedger', 'pin', 'state', 'country'], num: [] as string[], intNull: [] as string[] },
+  branch: { delegate: () => db.branch, fields: ['code', 'name', 'place', 'tallyLedger', 'customerId'], num: [], intNull: ['customerId'] },
+  feed: { delegate: () => db.feedItem, fields: ['name', 'rate', 'bagWeight', 'tallyStockItem', 'sortOrder', 'productCode', 'unit', 'gstRate'], num: ['rate', 'bagWeight', 'sortOrder', 'gstRate'], intNull: [] },
+} as const;
+export type AdminModel = keyof typeof MODELS;
+
+export async function saveRecord(model: AdminModel, row: Record<string, any>): Promise<{ ok: boolean; error?: string }> {
+  const m = MODELS[model];
+  const data: Record<string, any> = {};
+  for (const f of m.fields) {
+    let v = row[f];
+    if ((m.num as readonly string[]).includes(f)) v = Number(v) || 0;
+    else if ((m.intNull as readonly string[]).includes(f)) v = v === '' || v == null ? null : Number(v);
+    else v = String(v ?? '').trim();
+    data[f] = v;
+  }
+  if (!data.name) return { ok: false, error: 'Name is required.' };
+  if (model === 'branch' && !data.code) return { ok: false, error: 'Branch code is required.' };
+  try {
+    const d: any = m.delegate();
+    if (row.id) await d.update({ where: { id: row.id }, data });
+    else await d.create({ data });
+    revalidatePath('/admin'); revalidatePath('/billing');
+    return { ok: true };
+  } catch (e: any) {
+    return { ok: false, error: e?.code === 'P2002' ? 'Duplicate value (branch code must be unique).' : e?.message ?? 'Failed' };
+  }
+}
+
+export async function deleteRecord(model: AdminModel, id: number): Promise<{ ok: boolean; error?: string }> {
+  try {
+    await (MODELS[model].delegate() as any).delete({ where: { id } });
+    revalidatePath('/admin'); revalidatePath('/billing');
+    return { ok: true };
+  } catch (e: any) {
+    return { ok: false, error: e?.code === 'P2003' ? 'Cannot delete: this record is used by saved bills.' : e?.message ?? 'Failed' };
+  }
+}
+
+/* ---------- Print ---------- */
+export async function getPrintBill(billNo: number) {
+  const b = await db.bill.findUnique({
+    where: { billNo },
+    include: { customer: true, items: { orderBy: { id: 'asc' } }, branches: { orderBy: { id: 'asc' } } },
+  });
+  if (!b) return null;
+  return {
+    billNo: b.billNo, date: b.date.toISOString().slice(0, 10), remarks: b.remarks,
+    totalQty: b.totalQty, totalAmount: b.totalAmount, tcs: b.tcs, tcsRate: b.tcsRate, grandTotal: b.grandTotal,
+    customer: { name: b.customer.name, address: b.customer.address, place: b.customer.place, gstin: b.customer.gstin },
+    items: b.items.filter(i => i.qty > 0).map(i => ({ name: i.name, qty: i.qty, rate: i.rate, amount: i.amount })),
+    branches: b.branches.filter(x => x.qty > 0).map(x => ({ code: x.code, name: x.name, place: x.place, qty: x.qty })),
+  };
+}

@@ -1,0 +1,112 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+// Switch to provider = "postgresql" (and a Supabase URL) to upgrade later.
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model Customer {
+  id          Int      @id @default(autoincrement())
+  name        String
+  address     String   @default("")
+  place       String   @default("")
+  gstin       String   @default("")
+  phone       String   @default("")
+  tallyLedger String   @default("")
+  pin         String?
+  state       String?  @default("32-KERALA")
+  country     String?  @default("India")
+  branches    Branch[]
+  bills       Bill[]
+  receipts    Receipt[]
+}
+
+model Branch {
+  id          Int          @id @default(autoincrement())
+  code        String       @unique
+  name        String
+  place       String       @default("")
+  tallyLedger String       @default("")
+  customerId  Int?
+  customer    Customer?    @relation(fields: [customerId], references: [id], onDelete: SetNull)
+  billLines   BillBranch[]
+}
+
+model FeedItem {
+  id             Int        @id @default(autoincrement())
+  name           String
+  rate           Float      @default(0)
+  bagWeight      Float      @default(50)
+  tallyStockItem String     @default("")
+  sortOrder      Int        @default(0)
+  productCode    String?
+  unit           String?    @default("BAGS")
+  gstRate        Float?     @default(0)
+  billLines      BillItem[]
+}
+
+model Bill {
+  id          Int          @id @default(autoincrement())
+  billNo      Int          @unique
+  date        DateTime
+  customerId  Int
+  customer    Customer     @relation(fields: [customerId], references: [id], onDelete: Restrict)
+  remarks     String       @default("")
+  totalQty    Float        @default(0)
+  totalAmount Float        @default(0)
+  tcsRate     Float        @default(0)
+  tcs         Float        @default(0)
+  grandTotal  Float        @default(0)
+  tallyStatus String       @default("Pending") // Pending | Synced
+  createdAt   DateTime     @default(now())
+  updatedAt   DateTime     @updatedAt
+  items       BillItem[]
+  branches    BillBranch[]
+}
+
+model BillItem {
+  id         Int       @id @default(autoincrement())
+  billId     Int
+  bill       Bill      @relation(fields: [billId], references: [id], onDelete: Cascade)
+  feedItemId Int?
+  feedItem   FeedItem? @relation(fields: [feedItemId], references: [id], onDelete: SetNull)
+  name       String
+  tallyStockItem String @default("")
+  qty        Float
+  rate       Float
+  amount     Float
+}
+
+model BillBranch {
+  id          Int     @id @default(autoincrement())
+  billId      Int
+  bill        Bill    @relation(fields: [billId], references: [id], onDelete: Cascade)
+  branchId    Int?
+  branch      Branch? @relation(fields: [branchId], references: [id], onDelete: SetNull)
+  code        String
+  name        String
+  place       String  @default("")
+  tallyLedger String  @default("")
+  qty         Float
+}
+
+model Receipt {
+  id             Int       @id @default(autoincrement())
+  voucherNum     String    @unique
+  date           DateTime
+  voucherType    String    @default("Bank Receipt") // Bank Receipt | Cash Receipt
+  bankLedger     String
+  customerId     Int
+  customer       Customer  @relation(fields: [customerId], references: [id], onDelete: Restrict)
+  amount         Float
+  billReference  String?   // e.g. Bill.billNo -> "Agst Ref"
+  instrumentNo   String?
+  instrumentDate DateTime?
+  narration      String?
+  tallyStatus    String    @default("Pending")
+  tallyMasterId  String?
+  createdAt      DateTime  @default(now())
+}

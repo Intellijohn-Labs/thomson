@@ -1,0 +1,43 @@
+'use server';
+import { db } from '../lib/db';
+import { r2 } from '../lib/format';
+import { revalidatePath } from 'next/cache';
+
+export type ReceiptInput = {
+  voucherNum?: string; date: string; voucherType: string; bankLedger: string; customerId: number; amount: number;
+  billReference?: string; instrumentNo?: string; instrumentDate?: string; narration?: string;
+};
+
+export async function saveReceipt(p: ReceiptInput): Promise<{ ok: boolean; error?: string }> {
+  if (!p.customerId) return { ok: false, error: 'Select a customer.' };
+  if (!(p.amount > 0)) return { ok: false, error: 'Enter an amount greater than 0.' };
+  if (!p.bankLedger.trim()) return { ok: false, error: 'Enter the bank / cash ledger name.' };
+  try {
+    let voucherNum = p.voucherNum?.trim();
+    if (!voucherNum) {
+      const last = await db.receipt.findFirst({ orderBy: { id: 'desc' } });
+      voucherNum = `RCT/${String((last?.id ?? 0) + 1).padStart(5, '0')}`;
+    }
+    await db.receipt.create({ data: {
+      voucherNum, date: new Date(p.date + 'T00:00:00.000Z'), voucherType: p.voucherType, bankLedger: p.bankLedger.trim(),
+      customerId: p.customerId, amount: r2(p.amount), billReference: p.billReference?.trim() || null,
+      instrumentNo: p.instrumentNo?.trim() || null,
+      instrumentDate: p.instrumentDate ? new Date(p.instrumentDate + 'T00:00:00.000Z') : null,
+      narration: p.narration?.trim() || null,
+    } });
+    revalidatePath('/receipts');
+    return { ok: true };
+  } catch (e: any) {
+    return { ok: false, error: e?.code === 'P2002' ? 'Voucher number already exists.' : e?.message ?? 'Failed' };
+  }
+}
+
+export async function deleteReceipt(id: number) {
+  await db.receipt.delete({ where: { id } });
+  revalidatePath('/receipts');
+}
+
+export async function setReceiptStatus(ids: number[], status: 'Pending' | 'Synced') {
+  await db.receipt.updateMany({ where: { id: { in: ids } }, data: { tallyStatus: status } });
+  revalidatePath('/receipts');
+}
