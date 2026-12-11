@@ -2,8 +2,11 @@ import { NextRequest, NextResponse } from 'next/server';
 import { AUTH_COOKIE, authToken, safeEqual } from './lib/auth';
 
 // Every page and API needs the APP_PASSWORD login, except the login page itself.
+// AUTH_DISABLED=true: no login at all (only for a site that holds dummy data).
 // No APP_PASSWORD set: open while developing locally, but CLOSED (503) in production so a deployment can never be left unprotected.
 export async function middleware(req: NextRequest) {
+  // Temporary switch: AUTH_DISABLED=true turns the login off (the login code stays). Remove it to turn the login back on.
+  if (process.env.AUTH_DISABLED === 'true') return NextResponse.next();
   const password = process.env.APP_PASSWORD;
   if (!password) {
     if (process.env.NODE_ENV === 'production')
