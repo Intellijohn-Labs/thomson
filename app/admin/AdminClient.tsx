@@ -90,8 +90,8 @@ function Table({ model, cols, rows, blank, customers, search }: {
 
 const TABS = ['Customers', 'Branches', 'Feed Items'] as const;
 
-export default function AdminClient(p: { customers: CustomerDTO[]; branches: BranchDTO[]; feeds: FeedDTO[] }) {
-  const [tab, setTab] = useState<(typeof TABS)[number]>('Customers');
+export default function AdminClient(p: { initialTab?: (typeof TABS)[number]; customers: CustomerDTO[]; branches: BranchDTO[]; feeds: FeedDTO[] }) {
+  const [tab, setTab] = useState<(typeof TABS)[number]>(p.initialTab ?? 'Customers');
   const [search, setSearch] = useState('');
   return (
     <main className="mx-auto max-w-[1500px] space-y-3 p-3">

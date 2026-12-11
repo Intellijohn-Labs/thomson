@@ -42,7 +42,7 @@ export default function ReceiptsClient(p: {
 
   return (
     <main className="mx-auto max-w-6xl space-y-4 p-4">
-      <section className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
+      <section className="rounded-md border border-slate-200 bg-white p-5 shadow-sm">
         <h1 className="mb-4 text-sm font-bold text-slate-800">New Receipt (customer payment)</h1>
         <div className="grid gap-4 md:grid-cols-4">
           <div><label className={lab}>Date</label><input type="date" className="inp" value={f.date} onChange={e => set('date', e.target.value)} /></div>
@@ -63,12 +63,12 @@ export default function ReceiptsClient(p: {
           <div className="md:col-span-2"><label className={lab}>Narration</label><input className="inp" value={f.narration} onChange={e => set('narration', e.target.value)} /></div>
         </div>
         <div className="mt-4 flex items-center gap-3">
-          <button className="rounded-lg bg-emerald-600 px-5 py-2 text-sm font-semibold text-white hover:bg-emerald-700" onClick={add}>Save Receipt</button>
+          <button className="rounded-md bg-emerald-600 px-5 py-2 text-sm font-semibold text-white hover:bg-emerald-700" onClick={add}>Save Receipt</button>
           {err && <span className="text-sm font-medium text-red-700">{err}</span>}
         </div>
       </section>
 
-      <section className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
+      <section className="rounded-md border border-slate-200 bg-white p-5 shadow-sm">
         <div className="mb-3 flex flex-wrap items-center gap-2">
           <span className="font-semibold">{ids.length} selected</span>
           <a className={`btn ${!ids.length ? 'pointer-events-none opacity-50' : ''}`} href={`/api/tally/json?type=receipt&ids=${ids.join(',')}`}>⬇ Download Tally JSON</a>
@@ -82,7 +82,7 @@ export default function ReceiptsClient(p: {
           )}
           {msg && <span className={`font-medium ${msg.ok ? 'text-emerald-700' : 'text-red-700'}`}>{msg.text}</span>}
         </div>
-        <div className="overflow-auto rounded-lg border border-slate-200">
+        <div className="overflow-auto rounded-md border border-slate-200">
           <table className="w-full min-w-[800px]">
             <thead><tr><th className="th w-8" /><th className="th">Voucher</th><th className="th">Date</th><th className="th">Type</th><th className="th">Customer</th>
               <th className="th">Against</th><th className="th text-right">Amount</th><th className="th">Tally</th><th className="th" /></tr></thead>

@@ -118,6 +118,8 @@ export default function PrintModal({ bill, onClose }: { bill: PrintBill; onClose
   const innerRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => { setS(loadPrintSettings()); setReady(true); }, []);
+  // flag read by the top menu so F3 / F4 do nothing while this modal is open
+  useEffect(() => { document.body.dataset.printOpen = '1'; return () => { delete document.body.dataset.printOpen; }; }, []);
   useEffect(() => { if (ready) savePrintSettings(s); }, [s, ready]);
   useEffect(() => {
     const h = (e: KeyboardEvent) => {
@@ -156,15 +158,15 @@ export default function PrintModal({ bill, onClose }: { bill: PrintBill; onClose
         }
       `}</style>
 
-      <div className="mx-auto flex min-h-0 w-full max-w-7xl flex-1 flex-col overflow-hidden rounded-xl bg-white shadow-2xl print:hidden">
+      <div className="mx-auto flex min-h-0 w-full max-w-7xl flex-1 flex-col overflow-hidden rounded-md bg-white shadow-md print:hidden">
         <div className="flex flex-wrap items-center gap-x-5 gap-y-3 border-b border-slate-200 p-4">
           <div>
             <h2 className="text-base font-bold">Print / Preview · Bill {bill.billNo}</h2>
             <p className="text-xs text-slate-500">Settings are remembered for next time · Ctrl+P prints · Esc closes</p>
           </div>
           <div className="ml-auto flex gap-2">
-            <button className="whitespace-nowrap rounded-lg bg-emerald-600 px-5 py-2 text-sm font-semibold text-white hover:bg-emerald-700" onClick={() => window.print()}>🖨 Print</button>
-            <button className="whitespace-nowrap rounded-lg border border-slate-300 px-4 py-2 text-sm font-medium hover:bg-slate-50" onClick={onClose}>Close</button>
+            <button className="whitespace-nowrap rounded-md bg-emerald-600 px-5 py-2 text-sm font-semibold text-white hover:bg-emerald-700" onClick={() => window.print()}>🖨 Print</button>
+            <button className="whitespace-nowrap rounded-md border border-slate-300 px-4 py-2 text-sm font-medium hover:bg-slate-50" onClick={onClose}>Close</button>
           </div>
         </div>
 
@@ -187,7 +189,7 @@ export default function PrintModal({ bill, onClose }: { bill: PrintBill; onClose
             {!fixedSize && (
               <div>
                 <label className="mb-1 block text-[11px] font-semibold uppercase tracking-wider text-slate-500">Orientation</label>
-                <div className="inline-flex overflow-hidden rounded-lg border border-slate-300 bg-white">
+                <div className="inline-flex overflow-hidden rounded-md border border-slate-300 bg-white">
                   {[false, true].map(l => (
                     <button key={String(l)} onClick={() => set({ landscape: l })}
                       className={`px-4 py-1.5 ${s.landscape === l ? 'bg-emerald-600 text-white' : 'hover:bg-slate-50'}`}>{l ? 'Landscape' : 'Portrait'}</button>
@@ -208,7 +210,7 @@ export default function PrintModal({ bill, onClose }: { bill: PrintBill; onClose
 
             <div>
               <label className="mb-1 block text-[11px] font-semibold uppercase tracking-wider text-slate-500">Margins (mm)</label>
-              <div className="mb-2 inline-flex overflow-hidden rounded-lg border border-slate-300 bg-white">
+              <div className="mb-2 inline-flex overflow-hidden rounded-md border border-slate-300 bg-white">
                 {([['Compact', 3], ['Normal', 8], ['Wide', 15]] as const).map(([l, v]) => (
                   <button key={l} onClick={() => set({ margins: marginsOf(v) })}
                     className={`px-3 py-1.5 ${m.t === v && m.r === v && m.b === v && m.l === v ? 'bg-emerald-600 text-white' : 'hover:bg-slate-50'}`}>{l}</button>

@@ -1,5 +1,5 @@
 'use client';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { COMPANY } from '../../lib/company';
 import { money, num, r2, todayInput } from '../../lib/format';
 import type { BillDTO, BranchDTO, CustomerDTO, FeedDTO } from '../../lib/types';
@@ -11,7 +11,7 @@ import type { PrintBill } from '../../lib/dotmatrix';
 type BranchRow = { key: number; branchId: number | null; query: string; qty: string };
 type FeedRow = { feedItemId: number; name: string; qty: string; rate: string };
 
-const MIN_ROWS = 3;
+const MIN_ROWS = 4;
 let keySeq = 1;
 const blankBranch = (): BranchRow => ({ key: keySeq++, branchId: null, query: '', qty: '' });
 const blankBranches = () => Array.from({ length: MIN_ROWS }, blankBranch);
@@ -52,6 +52,11 @@ export default function BillingScreen(props: {
   const listRef = useRef<HTMLDivElement>(null);
   const [printData, setPrintData] = useState<PrintBill | null>(null);
 
+  // Move focus right after React has committed the new state (a timer can lose a race with fast typing).
+  const [focusReq, setFocusReq] = useState<{ id: string } | null>(null);
+  const focusAfter = (id: string) => setFocusReq({ id });
+  useLayoutEffect(() => { if (focusReq) focusNav(focusReq.id); }, [focusReq]);
+
   const customer = customers.find(c => c.id === customerId) ?? null;
 
   /* ---------- derived totals ---------- */
@@ -91,7 +96,7 @@ export default function BillingScreen(props: {
 
   const pickCustomer = (c: CustomerDTO) => {
     setCustomerId(c.id); setCustQuery(c.name); setCustOpen(false);
-    setTimeout(() => focusNav('b-0-name'), 0);
+    focusAfter('b-0-name');
   };
 
   /* ---------- load / new ---------- */
@@ -117,7 +122,7 @@ export default function BillingScreen(props: {
     setBillNo(await getNextBillNo()); setBillId(undefined); setStatus(null); setDate(todayInput());
     setCustomerId(null); setCustQuery(''); setRows(blankBranches()); setFeedRows(freshFeeds());
     setRemarks(''); setTcsRate('0'); setTcsOverride(null); setMsg(null);
-    setTimeout(() => focusNav('customer'), 0);
+    focusAfter('customer');
   }, [freshFeeds]);
 
   const go = async (kind: 'first' | 'prev' | 'next' | 'last') => {
@@ -160,6 +165,11 @@ export default function BillingScreen(props: {
     if (d) setPrintData(d);
   };
 
+  const printPage = async (kind: 'a5' | 'dot', auto: boolean) => {
+    const no = await save();
+    if (no) window.open(`/print/${no}/${kind}${auto ? '?auto=1' : ''}`, '_blank');
+  };
+
   const remove = async () => {
     if (billId) {
       if (!confirm(`Delete bill ${billNo}? This cannot be undone.`)) return;
@@ -169,6 +179,13 @@ export default function BillingScreen(props: {
     }
     if (confirm('Clear this bill?')) newBill();
   };
+
+  // tell the top menu when there is an unsaved new bill, so F3/F4/menu links can ask before leaving
+  const dirty = !billId && (customerId !== null || totalQty > 0 || branchQty > 0);
+  useEffect(() => {
+    document.body.dataset.billDirty = dirty ? '1' : '';
+    return () => { delete document.body.dataset.billDirty; };
+  }, [dirty]);
 
   // global shortcuts
   const printOpenRef = useRef(false); printOpenRef.current = printData !== null;
@@ -198,7 +215,7 @@ export default function BillingScreen(props: {
   const pickBranch = (i: number, b: BranchDTO) => {
     setLookupQ('');
     updRow(i, { branchId: b.id, query: `${b.code} - ${b.name}` });
-    setTimeout(() => focusNav(`b-${i}-qty`), 0);
+    focusAfter(`b-${i}-qty`);
   };
 
   const onBranchKey = (e: React.KeyboardEvent, i: number) => {
@@ -211,7 +228,7 @@ export default function BillingScreen(props: {
       e.preventDefault();
       const row = rows[i];
       if (row.branchId) focusNav(`b-${i}-qty`);
-      else if (row.query.trim() === '') focusNav('f-0-qty');
+      else if (row.query.trim() === '') focusNav('remarks');
       else if (lookup[hi]) pickBranch(i, lookup[hi]);
     } else if (e.key === 'Escape') {
       (e.target as HTMLElement).blur();
@@ -221,59 +238,58 @@ export default function BillingScreen(props: {
   const onBranchQtyKey = (e: React.KeyboardEvent, i: number) => {
     if (e.key === 'Enter') {
       e.preventDefault();
-      if (i + 1 < rows.length) focusNav(`b-${i + 1}-name`); else focusNav('f-0-qty');
+      if (i + 1 < rows.length) focusNav(`b-${i + 1}-name`); else focusNav('remarks');
     } else if (e.key === 'ArrowUp' && i > 0) { e.preventDefault(); focusNav(`b-${i - 1}-qty`); }
     else if (e.key === 'ArrowDown' && i + 1 < rows.length) { e.preventDefault(); focusNav(`b-${i + 1}-qty`); }
   };
 
+  // Enter: qty -> rate (same row) -> next row's qty ... last rate -> TCS. Arrow keys move within a column.
   const onFeedKey = (e: React.KeyboardEvent, i: number, col: 'qty' | 'rate') => {
-    if (e.key === 'Enter' || e.key === 'ArrowDown') {
+    if (e.key === 'Enter') {
+      e.preventDefault();
+      if (col === 'qty') focusNav(`f-${i}-rate`);
+      else if (i + 1 < feedRows.length) focusNav(`f-${i + 1}-qty`);
+      else focusNav('tcsrate');
+    } else if (e.key === 'ArrowDown') {
       e.preventDefault();
       if (i + 1 < feedRows.length) focusNav(`f-${i + 1}-${col}`);
-      else if (e.key === 'Enter') focusNav('tcs');
     } else if (e.key === 'ArrowUp' && i > 0) { e.preventDefault(); focusNav(`f-${i - 1}-${col}`); }
   };
 
   const removeRow = (i: number) =>
     setRows(rs => { const next = rs.filter((_, j) => j !== i); if (!next.length || next[next.length - 1].branchId) next.push(blankBranch()); return next; });
 
-  const addRow = () => { setRows(rs => [...rs, blankBranch()]); setTimeout(() => focusNav(`b-${rows.length}-name`), 0); };
+  const addRow = () => { setRows(rs => [...rs, blankBranch()]); focusAfter(`b-${rows.length}-name`); };
 
   /* ---------- render ---------- */
-  const lbl = 'mb-1 block text-[11px] font-semibold uppercase tracking-wider text-slate-500';
-  const card = 'rounded-xl border border-slate-200 bg-white p-5 shadow-sm';
-  const secBtn = 'whitespace-nowrap rounded-lg border border-slate-300 bg-white px-4 py-2.5 text-sm font-medium text-slate-700 hover:bg-slate-50';
+  const lab = 'w-[74px] shrink-0 text-xs font-semibold uppercase tracking-wide text-slate-500';
+  const ro = 'flex h-9 w-full items-center rounded-md border border-slate-200 bg-slate-50 px-2.5 text-[15px] text-ink';
   const feedAmt = (f: FeedRow) => n(f.qty) * n(f.rate);
   const none = totalQty === 0 && branchQty === 0;
+  const branchRowActive = activeRow !== null && !rows.find(r => r.key === activeRow)?.branchId;
+  const showCustList = custOpen && !customerId && custMatches.length > 0;
+  const showBranchList = branchRowActive;
+  const act = 'btn whitespace-nowrap';
 
   return (
-    <main className="mx-auto max-w-5xl space-y-5 p-4 pb-28">
-      <div className="flex items-baseline justify-between">
-        <h1 className="text-lg font-bold text-slate-900">{COMPANY.name}</h1>
-        <span className="text-[11px] font-semibold uppercase tracking-widest text-emerald-700">{COMPANY.voucherType}</span>
-      </div>
-
-      {/* 1. Bill & customer */}
-      <section className={card}>
-        <h2 className="mb-4 text-sm font-bold text-slate-800">1 · Bill &amp; Customer</h2>
-        <div className="grid gap-4 md:grid-cols-12">
-          <div className="md:col-span-3">
-            <span className={lbl}>Bill No</span>
-            <div className="flex items-center gap-2">
-              <span className="rounded-md border border-slate-300 bg-slate-50 px-3 py-2 text-base font-bold tabular-nums">{billNo}</span>
-              {billId ? (
-                <span className={`whitespace-nowrap rounded-full px-2 py-0.5 text-xs font-semibold ${statusClass(status ?? '')}`}>{status}</span>
-              ) : <span className="rounded-full bg-sky-100 px-2 py-0.5 text-xs font-semibold text-sky-800">NEW</span>}
+    <main className="mx-auto max-w-[1400px] px-4 pb-24 pt-3">
+      <div className="grid gap-4 lg:grid-cols-12">
+        {/* LEFT */}
+        <section className="card space-y-2.5 p-4 lg:col-span-6">
+          <div className="flex items-center gap-3">
+            <span className={lab}>Bill No</span>
+            <div className="flex h-9 w-36 items-center justify-between rounded-md border border-slate-200 bg-slate-50 px-2.5 font-bold tabular-nums">
+              <span>{billNo}</span>
+              {billId ? <span className={`whitespace-nowrap rounded px-1.5 text-[10px] font-semibold ${statusClass(status ?? '')}`}>{status}</span>
+                : <span className="rounded bg-slate-200 px-1.5 text-[10px] font-semibold text-slate-600">NEW</span>}
             </div>
+            <span className="ml-auto text-xs font-semibold uppercase tracking-wide text-slate-500">Date</span>
+            <input type="date" className="inp !w-40" value={date} onChange={e => setDate(e.target.value)} />
           </div>
-          <div className="md:col-span-3">
-            <label className={lbl}>Date</label>
-            <input type="date" className="inp !py-2" value={date} onChange={e => setDate(e.target.value)} />
-          </div>
-          <div className="relative md:col-span-6">
-            <label className={lbl}>Customer</label>
-            <input data-nav="customer" autoFocus className="inp !py-2 font-semibold" placeholder="Search customer…"
-              value={custQuery} autoComplete="off"
+
+          <div className="flex items-center gap-3">
+            <label className={lab}>Customer</label>
+            <input data-nav="customer" autoFocus className="inp font-semibold" placeholder="Type to search…" autoComplete="off" value={custQuery}
               onChange={e => { setCustQuery(e.target.value); setCustomerId(null); setCustOpen(true); setCustHi(0); }}
               onFocus={e => { setCustOpen(true); e.currentTarget.select(); }}
               onBlur={() => setTimeout(() => setCustOpen(false), 120)}
@@ -286,156 +302,154 @@ export default function BillingScreen(props: {
                   else focusNav('b-0-name');
                 } else if (e.key === 'Escape') setCustOpen(false);
               }} />
-            {custOpen && custMatches.length > 0 && (
-              <ul className="absolute left-0 right-0 top-full z-50 mt-1 max-h-72 overflow-auto rounded-lg border border-slate-200 bg-white py-1 shadow-xl ring-1 ring-black/5">
-                {custMatches.map((c, i) => (
-                  <li key={c.id} onMouseDown={e => { e.preventDefault(); pickCustomer(c); }}
-                    className={`cursor-pointer px-3 py-2 ${i === custHi ? 'bg-emerald-600 text-white' : 'hover:bg-slate-100'}`}>
-                    <span className="font-semibold">{c.name}</span>
-                    <span className={`ml-3 text-xs ${i === custHi ? 'text-emerald-100' : 'text-slate-500'}`}>{c.place}</span>
-                  </li>
-                ))}
-              </ul>
-            )}
           </div>
-        </div>
-        {customer && (
-          <div className="mt-4 flex flex-wrap gap-x-8 gap-y-2 rounded-lg bg-slate-50 px-4 py-3 text-sm">
-            {([['Address', customer.address], ['Place', customer.place], ['GSTIN', customer.gstin]] as const).map(([k, v]) => (
-              <div key={k} className="flex items-baseline gap-2">
-                <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">{k}</span>
-                <span className={`font-medium text-slate-800 ${k === 'GSTIN' ? 'font-mono' : ''}`}>{v || '—'}</span>
+          <div className="flex items-center gap-3"><span className={lab}>Address</span><div className={ro}>{customer?.address || ''}</div></div>
+          <div className="flex items-center gap-3">
+            <span className={lab}>Place</span><div className={`${ro} min-w-0 flex-1`}>{customer?.place || ''}</div>
+            <span className="text-xs font-semibold uppercase tracking-wide text-slate-500">GSTIN</span>
+            <div className={`${ro} !w-48 shrink-0 font-mono text-[13px]`}>{customer?.gstin || ''}</div>
+          </div>
+
+          <div className="pt-1">
+            <div className="mb-1 flex items-center justify-between">
+              <span className="text-xs font-semibold uppercase tracking-wide text-slate-500">Branches</span>
+              <button className="text-xs font-medium text-brand hover:underline" tabIndex={-1} onClick={addRow}>+ Add row</button>
+            </div>
+            <div className="rounded-md border border-slate-200">
+              <div className="grid grid-cols-[28px_1fr_96px_28px] border-b border-slate-200 bg-slate-50 text-xs font-semibold uppercase tracking-wide text-slate-500">
+                <div className="px-2 py-1.5">#</div><div className="px-2 py-1.5">Branch Name</div><div className="px-2 py-1.5 text-right">Quantity</div><div />
               </div>
-            ))}
-          </div>
-        )}
-      </section>
-
-      {/* 2. Branch allocation */}
-      <section className={card}>
-        <div className="mb-4 flex items-center justify-between">
-          <h2 className="text-sm font-bold text-slate-800">2 · Branch Allocation</h2>
-          <button className="whitespace-nowrap rounded-lg border border-emerald-300 px-3 py-1.5 text-sm font-medium text-emerald-700 hover:bg-emerald-50" onClick={addRow}>+ Add Branch</button>
-        </div>
-        <table className="w-full">
-          <thead><tr>
-            <th className="th w-10">#</th><th className="th">Select Branch <span className="font-normal normal-case text-slate-400">(search by code or name)</span></th>
-            <th className="th w-32 text-right">Bags</th><th className="th w-10" />
-          </tr></thead>
-          <tbody className="divide-y divide-slate-100">
-            {rows.map((r, i) => (
-              <tr key={r.key}>
-                <td className="px-2 text-center text-xs text-slate-400">{i + 1}</td>
-                <td className="relative p-1.5">
-                  <input data-nav={`b-${i}-name`} className="inp !py-2" placeholder="Type code or name…" autoComplete="off" value={r.query}
+              {rows.map((r, i) => (
+                <div key={r.key} className={`grid grid-cols-[28px_1fr_96px_28px] items-center gap-0 border-b border-slate-100 last:border-0 ${activeRow === r.key ? 'bg-brand-50' : ''}`}>
+                  <div className="px-2 text-xs text-slate-400">{i + 1}</div>
+                  <div className="p-0.5"><input data-nav={`b-${i}-name`} className="inp" placeholder="Code / name…" autoComplete="off" value={r.query}
                     onChange={e => updRow(i, { query: e.target.value, branchId: null })}
-                    onFocus={e => { setActiveRow(r.key); e.currentTarget.select(); }}
+                    onFocus={e => { setActiveRow(r.key); setLastRow(r.key); e.currentTarget.select(); }}
                     onBlur={() => setActiveRow(a => (a === r.key ? null : a))}
-                    onKeyDown={e => onBranchKey(e, i)} />
-                  {activeRow === r.key && !r.branchId && (
-                    <div ref={listRef} className="absolute left-1.5 right-1.5 top-full z-50 mt-0.5 max-h-64 overflow-auto rounded-lg border border-slate-200 bg-white py-1 shadow-xl ring-1 ring-black/5">
-                      {lookup.map((b, k) => (
-                        <div key={b.id} data-hi={k === hi}
-                          onMouseDown={e => { e.preventDefault(); pickBranch(i, b); }}
-                          className={`cursor-pointer px-3 py-1.5 text-sm ${k === hi ? 'bg-emerald-600 text-white' : 'hover:bg-emerald-50'}`}>
-                          <span className="font-mono">{b.code}</span> - <b>{b.name}</b>
-                          <span className={k === hi ? 'text-emerald-100' : 'text-slate-500'}> ({b.place})</span>
-                        </div>
-                      ))}
-                      {!lookup.length && <div className="px-3 py-3 text-center text-sm text-slate-400">No branches match</div>}
-                    </div>
-                  )}
-                </td>
-                <td className="p-1.5">
-                  <input data-nav={`b-${i}-qty`} className="inp num !py-2 font-semibold" inputMode="decimal" value={r.qty} disabled={!r.branchId}
+                    onKeyDown={e => onBranchKey(e, i)} /></div>
+                  <div className="p-0.5"><input data-nav={`b-${i}-qty`} className="inp num font-semibold" inputMode="decimal" value={r.qty} disabled={!r.branchId}
                     onChange={e => updRow(i, { qty: e.target.value.replace(/[^\d.]/g, '') })}
-                    onFocus={e => e.currentTarget.select()} onKeyDown={e => onBranchQtyKey(e, i)} />
-                </td>
-                <td className="text-center">
-                  {(r.branchId || r.query) && (
-                    <button tabIndex={-1} title="Remove row" onClick={() => removeRow(i)}
-                      className="rounded px-1.5 text-lg leading-none text-slate-300 hover:bg-red-50 hover:text-red-600">×</button>
-                  )}
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </section>
-
-      {/* 3. Feed items & summary */}
-      <section className={card}>
-        <h2 className="mb-4 text-sm font-bold text-slate-800">3 · Feed Items &amp; Summary</h2>
-        <div className="overflow-hidden rounded-lg border border-slate-200">
-          <table className="w-full">
-            <thead><tr><th className="th">Feed Item</th><th className="th w-32 text-right">Bags (Qty)</th><th className="th w-36 text-right">Rate</th><th className="th w-40 text-right">Amount</th></tr></thead>
-            <tbody className="divide-y divide-slate-100">
-              {feedRows.map((f, i) => (
-                <tr key={f.feedItemId} className={n(f.qty) > 0 ? 'bg-emerald-50/50' : ''}>
-                  <td className="px-4 py-1 font-medium">{f.name}</td>
-                  <td className="p-1.5"><input data-nav={`f-${i}-qty`} className="inp num !py-2 font-semibold" inputMode="decimal" value={f.qty}
-                    onChange={e => setFeedRows(rs => rs.map((r, j) => j === i ? { ...r, qty: e.target.value.replace(/[^\d.]/g, '') } : r))}
-                    onFocus={e => e.currentTarget.select()} onKeyDown={e => onFeedKey(e, i, 'qty')} /></td>
-                  <td className="p-1.5"><input data-nav={`f-${i}-rate`} className="inp num !py-2 text-slate-600" inputMode="decimal" value={f.rate}
-                    onChange={e => setFeedRows(rs => rs.map((r, j) => j === i ? { ...r, rate: e.target.value.replace(/[^\d.]/g, '') } : r))}
-                    onFocus={e => e.currentTarget.select()} onKeyDown={e => onFeedKey(e, i, 'rate')} /></td>
-                  <td className="px-4 num font-medium">{feedAmt(f) ? money(feedAmt(f)) : <span className="text-slate-300">—</span>}</td>
-                </tr>
+                    onFocus={e => e.currentTarget.select()} onKeyDown={e => onBranchQtyKey(e, i)} /></div>
+                  <div className="text-center">{(r.branchId || r.query) && (
+                    <button tabIndex={-1} title="Remove row" onClick={() => removeRow(i)} className="px-1 text-lg leading-none text-slate-300 hover:text-red-600">×</button>)}</div>
+                </div>
               ))}
-            </tbody>
-          </table>
-        </div>
-
-        <div className="mt-5 flex justify-end">
-          <dl className="w-full max-w-sm space-y-2.5 rounded-lg bg-slate-50 p-4 text-sm">
-            <div className="flex items-center justify-between gap-3">
-              <dt className="text-slate-600">Total Bags</dt>
-              <dd className="flex items-center gap-2">
-                <span className={`whitespace-nowrap rounded-full px-2.5 py-0.5 text-xs font-semibold ${
-                  none ? 'bg-slate-200 text-slate-600' : matched ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-800'}`}>
-                  {none ? 'Add quantities' : matched ? '✓ Matched' : `⚠ Branch ${num(branchQty)} ≠ Feed ${num(totalQty)}`}
-                </span>
-                <b className="tabular-nums">{num(totalQty)}</b>
-              </dd>
             </div>
-            <div className="flex justify-between"><dt className="text-slate-600">Subtotal</dt><dd className="font-semibold tabular-nums">₹ {money(totalAmount)}</dd></div>
-            <div className="flex items-center justify-between gap-3">
-              <dt className="text-slate-600">TCS</dt>
-              <dd className="flex items-center gap-1.5">
-                <input className="inp num !w-16 !py-1.5" inputMode="decimal" title="TCS %" value={tcsRate}
-                  onChange={e => { setTcsRate(e.target.value.replace(/[^\d.]/g, '')); setTcsOverride(null); }} onFocus={e => e.currentTarget.select()} />
-                <span className="text-xs text-slate-500">%</span>
-                <input data-nav="tcs" className="inp num !w-28 !py-1.5" inputMode="decimal" value={tcsOverride ?? String(autoTcs)}
-                  onChange={e => setTcsOverride(e.target.value.replace(/[^\d.]/g, ''))} onFocus={e => e.currentTarget.select()}
-                  onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); focusNav('remarks'); } }} />
-              </dd>
+            <div className="mt-1.5 flex items-center justify-between text-sm">
+              <span className="text-slate-500">Branch total <b className="tabular-nums text-ink">{num(branchQty)}</b></span>
+              <span className={`rounded px-2 py-0.5 text-xs font-semibold ${none ? 'bg-slate-100 text-slate-500' : matched ? 'bg-brand-100 text-brand' : 'bg-amber-100 text-amber-800'}`}>
+                {none ? 'Enter quantities' : matched ? `✓ Matched (${num(totalQty)} bags)` : `⚠ Mismatch: Branch ${num(branchQty)} vs Feed ${num(totalQty)}`}
+              </span>
             </div>
-            <div className="flex items-center justify-between border-t border-slate-200 pt-3">
-              <dt className="text-base font-bold text-emerald-900">Grand Total</dt>
-              <dd className="text-2xl font-extrabold tabular-nums text-emerald-900">₹ {money(grandTotal)}</dd>
-            </div>
-          </dl>
-        </div>
-      </section>
-
-      {/* Footer */}
-      <div className="fixed inset-x-0 bottom-0 z-50 border-t border-slate-200 bg-white shadow-[0_-4px_12px_rgba(0,0,0,.06)]">
-        <div className="mx-auto flex max-w-5xl flex-wrap items-center gap-x-4 gap-y-2 py-3 pl-16 pr-4">
-          <button disabled={busy} onClick={() => save()}
-            className="inline-flex items-center gap-2 whitespace-nowrap rounded-lg bg-emerald-600 px-5 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-emerald-700 disabled:opacity-60">
-            Save Bill <kbd className="!border-emerald-400 !bg-emerald-700 !text-emerald-50">Ctrl+S</kbd>
-          </button>
-          <input data-nav="remarks" className="inp min-w-[160px] flex-1" value={remarks} onChange={e => setRemarks(e.target.value)}
-            onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); save(); } }} placeholder="Remarks (optional) · Enter to save" />
-          {msg && <span className={`whitespace-nowrap rounded-full px-3 py-1 text-xs font-semibold ${msg.type === 'ok' ? 'bg-emerald-100 text-emerald-800' : 'bg-red-100 text-red-800'}`}>{msg.text}</span>}
-          <div className="ml-auto flex items-center gap-2">
-            <button className={secBtn} onClick={() => newBill()}>New Bill <kbd>F2</kbd></button>
-            <button className={secBtn} onClick={openPrint}>Print / Preview</button>
-            <button className="whitespace-nowrap rounded-lg px-3 py-2 text-sm font-medium text-red-600 hover:bg-red-50" onClick={remove}>{billId ? 'Delete' : 'Clear'}</button>
           </div>
+
+          <div className="flex items-start gap-3">
+            <label className={`${lab} pt-2`}>Remarks</label>
+            <textarea data-nav="remarks" rows={2} className="inp !h-auto resize-none py-1.5" value={remarks} onChange={e => setRemarks(e.target.value)}
+              placeholder="Enter = next field · Shift+Enter = new line"
+              onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); focusNav('f-0-qty'); } }} />
+          </div>
+        </section>
+
+        {/* RIGHT (lookups open over this column) */}
+        <section className="relative lg:col-span-6">
+          <div className="card flex h-full flex-col p-4">
+            <table className="w-full">
+              <thead><tr>
+                <th className="th">Particulars</th><th className="th w-24 text-right">Quantity</th>
+                <th className="th w-28 text-right">Rate</th><th className="th w-36 text-right">Amount</th>
+              </tr></thead>
+              <tbody className="divide-y divide-slate-100">
+                {feedRows.map((f, i) => (
+                  <tr key={f.feedItemId}>
+                    <td className="px-2 text-[15px] font-medium">{f.name}</td>
+                    <td className="p-0.5"><input data-nav={`f-${i}-qty`} className="inp num font-semibold" inputMode="decimal" value={f.qty}
+                      onChange={e => setFeedRows(rs => rs.map((r, j) => j === i ? { ...r, qty: e.target.value.replace(/[^\d.]/g, '') } : r))}
+                      onFocus={e => e.currentTarget.select()} onKeyDown={e => onFeedKey(e, i, 'qty')} /></td>
+                    <td className="p-0.5"><input data-nav={`f-${i}-rate`} className="inp num" inputMode="decimal" value={f.rate}
+                      onChange={e => setFeedRows(rs => rs.map((r, j) => j === i ? { ...r, rate: e.target.value.replace(/[^\d.]/g, '') } : r))}
+                      onFocus={e => e.currentTarget.select()} onKeyDown={e => onFeedKey(e, i, 'rate')} /></td>
+                    <td className="px-2 num text-[15px]">{feedAmt(f) ? money(feedAmt(f)) : ''}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+
+            <dl className="mt-3 space-y-1.5 border-t border-slate-200 pt-3">
+              <div className="flex items-center justify-between"><dt className="font-semibold">Total</dt>
+                <dd className="flex items-center gap-6 tabular-nums"><span>{num(totalQty)} bags</span><b className="w-36 text-right text-[17px]">{money(totalAmount)}</b></dd></div>
+              <div className="flex items-center justify-between"><dt className="font-semibold">TCS</dt>
+                <dd className="flex items-center gap-1.5">
+                  <input data-nav="tcsrate" className="inp num !w-16" inputMode="decimal" title="TCS %" value={tcsRate}
+                    onChange={e => { setTcsRate(e.target.value.replace(/[^\d.]/g, '')); setTcsOverride(null); }} onFocus={e => e.currentTarget.select()}
+                    onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); focusNav('tcs'); } }} />
+                  <span className="text-xs text-slate-500">%</span>
+                  <input data-nav="tcs" className="inp num !w-36" inputMode="decimal" value={tcsOverride ?? String(autoTcs)}
+                    onChange={e => setTcsOverride(e.target.value.replace(/[^\d.]/g, ''))} onFocus={e => e.currentTarget.select()}
+                    onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); focusNav('save'); } }} />
+                </dd></div>
+              <div className="flex items-center justify-between border-t-2 border-brand pt-2">
+                <dt className="text-lg font-bold text-brand">Grand Total</dt>
+                <dd className="text-[32px] font-extrabold leading-none tabular-nums text-ink">{money(grandTotal)}</dd></div>
+            </dl>
+          </div>
+
+          {showCustList && (
+            <div ref={listRef} className="absolute inset-0 z-30 flex flex-col overflow-hidden rounded-md border-2 border-brand bg-white shadow-md">
+              <div className="border-b border-slate-200 bg-brand-50 px-3 py-1.5 text-xs font-semibold uppercase tracking-wide text-brand">Select Customer · ↑ ↓ Enter</div>
+              <div className="min-h-0 flex-1 overflow-auto">
+                <table className="w-full text-[15px]">
+                  <thead className="sticky top-0"><tr><th className="th">Name</th><th className="th">Place</th></tr></thead>
+                  <tbody>{custMatches.map((c, i) => (
+                    <tr key={c.id} data-hi={i === custHi} onMouseDown={e => { e.preventDefault(); pickCustomer(c); }}
+                      className={`cursor-pointer ${i === custHi ? 'bg-brand text-white' : 'hover:bg-brand-50'}`}>
+                      <td className="px-3 py-1.5 font-medium">{c.name}</td><td className="px-3 py-1.5">{c.place}</td></tr>))}</tbody>
+                </table>
+              </div>
+            </div>
+          )}
+          {showBranchList && (
+            <div ref={listRef} className="absolute inset-0 z-30 flex flex-col overflow-hidden rounded-md border-2 border-brand bg-white shadow-md">
+              <div className="flex items-center justify-between border-b border-slate-200 bg-brand-50 px-3 py-1.5 text-xs font-semibold uppercase tracking-wide text-brand">
+                <span>Select Branch · type to filter · ↑ ↓ Enter</span>
+                <label className="flex cursor-pointer items-center gap-1.5 normal-case" onMouseDown={e => { e.preventDefault(); setAllBranches(v => !v); }}>
+                  <input type="checkbox" readOnly checked={allBranches} tabIndex={-1} /> all units&apos; branches</label>
+              </div>
+              <div className="min-h-0 flex-1 overflow-auto">
+                <table className="w-full text-[15px]">
+                  <thead className="sticky top-0"><tr><th className="th">Branch Name</th><th className="th">Place</th><th className="th w-20">Code</th></tr></thead>
+                  <tbody>
+                    {lookup.map((b, k) => (
+                      <tr key={b.id} data-hi={k === hi} onMouseDown={e => { e.preventDefault(); const idx = rows.findIndex(r => r.key === activeRow); if (idx >= 0) pickBranch(idx, b); }}
+                        className={`cursor-pointer ${k === hi ? 'bg-brand text-white' : 'hover:bg-brand-50'}`}>
+                        <td className="px-3 py-1.5 font-medium">{b.name}</td><td className="px-3 py-1.5">{b.place}</td><td className="px-3 py-1.5 font-mono text-sm">{b.code}</td></tr>))}
+                    {!lookup.length && <tr><td colSpan={3} className="p-6 text-center text-slate-400">No branches match{!allBranches && ' (try “all units’ branches”)'}</td></tr>}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          )}
+        </section>
+      </div>
+
+      {/* Bottom action bar */}
+      <div className="fixed inset-x-0 bottom-0 z-40 border-t border-slate-300 bg-white">
+        {msg && <div className={`absolute -top-9 right-4 rounded-md px-3 py-1.5 text-sm font-semibold ${msg.type === 'ok' ? 'bg-brand text-white' : 'bg-red-600 text-white'}`}>{msg.text}</div>}
+        <div className="mx-auto flex max-w-[1400px] flex-wrap items-center gap-2 py-2.5 pl-14 pr-4">
+          <button data-nav="save" disabled={busy} onClick={() => save()} className="btn btn-primary whitespace-nowrap !px-5">Save <kbd className="!border-green-300 !bg-brand-dark !text-white">Ctrl+S</kbd></button>
+          <button className="btn btn-danger whitespace-nowrap" onClick={remove}>{billId ? 'Delete' : 'Clear'}</button>
+          <span className="mx-1 h-6 border-l border-slate-300" />
+          <button className={act} onClick={() => go('prev')}>◀ Previous</button>
+          <button className={act} onClick={() => go('next')}>Next ▶</button>
+          <span className="mx-1 h-6 border-l border-slate-300" />
+          <button className={act} onClick={() => printPage('dot', true)}>Dot Matrix</button>
+          <button className={act} onClick={() => printPage('a5', false)}>A5 View</button>
+          <button className={act} onClick={() => printPage('a5', true)}>A5 Print</button>
+          <button className={act} onClick={openPrint}>Print Setup</button>
+          <button className={`${act} ml-auto`} onClick={() => newBill()}>New Bill <kbd>F2</kbd></button>
         </div>
       </div>
-    {printData && <PrintModal bill={printData} onClose={() => setPrintData(null)} />}
+      {printData && <PrintModal bill={printData} onClose={() => setPrintData(null)} />}
     </main>
   );
 }
