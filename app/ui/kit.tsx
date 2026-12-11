@@ -100,15 +100,15 @@ export function Page({ title, badge, onLastEnter, actions, children, wide }: {
     else onLastEnter?.();
   };
   return (
-    <main className="min-h-[calc(100vh-57px)] bg-slate-50 pb-24 text-slate-800" onKeyDown={onKey}>
+    <main className="min-h-[calc(100vh-57px)] bg-slate-50 pb-6 text-slate-800 sm:pb-24" onKeyDown={onKey}>
       <div className={`mx-auto px-4 py-4 ${wide ? 'max-w-[1400px]' : 'max-w-[1280px]'}`}>
         <div className="mb-3 flex flex-wrap items-center gap-3">
           <h1 className="text-xl font-semibold text-slate-900">{title}</h1>{badge}
         </div>
         {children}
       </div>
-      <div className="fixed inset-x-0 bottom-0 z-40 border-t border-slate-200 bg-white/95 backdrop-blur print:hidden">
-        <div className={`mx-auto flex flex-wrap items-center gap-2 px-4 py-3 pl-16 ${wide ? 'max-w-[1400px]' : 'max-w-[1280px]'}`}>{actions}</div>
+      <div className="border-t border-slate-200 bg-white sm:fixed sm:inset-x-0 sm:bottom-0 sm:z-40 sm:border-t sm:bg-white/95 sm:backdrop-blur print:hidden">
+        <div className={`mx-auto grid grid-cols-2 gap-2 px-4 py-3 sm:flex sm:flex-wrap sm:items-center sm:pl-16 ${wide ? 'max-w-[1400px]' : 'max-w-[1280px]'}`}>{actions}</div>
       </div>
     </main>
   );
@@ -116,7 +116,7 @@ export function Page({ title, badge, onLastEnter, actions, children, wide }: {
 
 /* ---------- messages and yes/no questions (shown as a toast above the action bar) ---------- */
 export const Toast = ({ type, children }: { type?: 'ok' | 'err' | 'warn'; children: React.ReactNode }) => (
-  <div role="status" className={`fixed bottom-[72px] left-1/2 z-50 max-w-[92vw] -translate-x-1/2 rounded-md px-4 py-2 text-sm font-medium shadow-lg ${type === 'err' ? 'bg-red-600 text-white' : type === 'warn' ? 'bg-amber-100 text-amber-900 ring-1 ring-amber-300' : 'bg-slate-900 text-white'}`}>{children}</div>
+  <div role="status" className={`fixed bottom-4 left-1/2 z-50 max-w-[92vw] -translate-x-1/2 rounded-md px-4 sm:bottom-[72px] py-2 text-sm font-medium shadow-lg ${type === 'err' ? 'bg-red-600 text-white' : type === 'warn' ? 'bg-amber-100 text-amber-900 ring-1 ring-amber-300' : 'bg-slate-900 text-white'}`}>{children}</div>
 );
 
 export function useStatus(hint?: { type: 'ok' | 'err' | 'warn'; text: string } | null) {
@@ -141,7 +141,7 @@ export function useStatus(hint?: { type: 'ok' | 'err' | 'warn'; text: string } |
     return () => window.removeEventListener('keydown', h, true);
   }, [q, answer]);
   const bar = q
-    ? <div role="alertdialog" className="fixed bottom-[72px] left-1/2 z-50 flex max-w-[92vw] -translate-x-1/2 items-center gap-3 rounded-md bg-slate-900 px-4 py-2 text-sm font-medium text-white shadow-lg">
+    ? <div role="alertdialog" className="fixed bottom-4 left-1/2 z-50 flex max-w-[92vw] sm:bottom-[72px] -translate-x-1/2 items-center gap-3 rounded-md bg-slate-900 px-4 py-2 text-sm font-medium text-white shadow-lg">
         <span>{q.text}</span>
         <button className="rounded bg-white px-2.5 py-1 text-xs font-semibold text-slate-900" autoFocus onClick={() => answer(true)}>Yes (Y)</button>
         <button className="rounded bg-slate-700 px-2.5 py-1 text-xs font-semibold text-white" onClick={() => answer(false)}>No (N)</button>

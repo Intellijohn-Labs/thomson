@@ -69,7 +69,7 @@ function Master({ title, model, cols, rows, blank, customers }: {
       </Card>
 
       <div className="mb-2 flex flex-wrap items-center gap-3">
-        <input className="inp !w-72" aria-label="Search" placeholder="Search..." value={search}
+        <input className="inp !w-full sm:!w-72" aria-label="Search" placeholder="Search..." value={search}
           onChange={e => setSearch(e.target.value)} onKeyDown={e => { if (e.key === 'Escape') setSearch(''); }} />
         <span className="text-sm text-slate-600">{`${shown.length} record(s). ${editing ? 'Editing - press Enter on the last field or Save.' : 'Click a row to edit it.'}`}</span>
       </div>

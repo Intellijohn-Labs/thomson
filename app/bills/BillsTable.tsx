@@ -72,12 +72,12 @@ export default function BillsTable({ bills, initial }: { bills: B[]; initial: { 
     <Page title="Bills" onLastEnter={apply} wide actions={actions}>
       <Card className="mb-4">
         <div className="flex flex-wrap items-end gap-3">
-          <Field label="Search" className="min-w-[14rem] flex-1">
+          <Field label="Search" className="w-full min-w-0 sm:w-auto sm:min-w-[14rem] sm:flex-1">
             <TextIn aria-label="Search" placeholder="Bill no, customer or branch" value={f.q} autoFocus
               onChange={e => setF({ ...f, q: e.target.value })} onKeyDown={enterApply} /></Field>
-          <Field label="From" className="w-36"><DateIn aria-label="From" value={f.from} onChange={v => setF(x => ({ ...x, from: v }))} onKeyDown={enterApply} /></Field>
-          <Field label="To" className="w-36"><DateIn aria-label="To" value={f.to} onChange={v => setF(x => ({ ...x, to: v }))} onKeyDown={enterApply} /></Field>
-          <Field label="Tally" className="w-48">
+          <Field label="From" className="w-[calc(50%-0.375rem)] sm:w-36"><DateIn aria-label="From" value={f.from} onChange={v => setF(x => ({ ...x, from: v }))} onKeyDown={enterApply} /></Field>
+          <Field label="To" className="w-[calc(50%-0.375rem)] sm:w-36"><DateIn aria-label="To" value={f.to} onChange={v => setF(x => ({ ...x, to: v }))} onKeyDown={enterApply} /></Field>
+          <Field label="Tally" className="w-full sm:w-48">
             <SelectIn aria-label="Tally status" value={f.status} onChange={e => setF({ ...f, status: e.target.value })}>
               <option value="">All bills</option>{ALL_STATUSES.map(x => <option key={x} value={x}>{statusLabel(x)}</option>)}</SelectIn></Field>
           <Btn variant="primary" icon="search" onClick={apply}>Search</Btn>

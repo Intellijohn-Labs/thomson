@@ -280,7 +280,8 @@ export default function BillingScreen(props: {
       const el = document.querySelector<HTMLElement>(`[data-nav="b-${activeIdx}-name"]`);
       if (!el) return;
       const r = el.getBoundingClientRect();
-      setDd({ left: r.left, top: r.bottom + 4, width: Math.max(r.width, 380) });
+      const w = Math.min(Math.max(r.width, 380), window.innerWidth - 16);
+      setDd({ left: Math.max(8, Math.min(r.left, window.innerWidth - w - 8)), top: r.bottom + 4, width: w });
     };
     place();
     window.addEventListener('scroll', place, true); window.addEventListener('resize', place);
@@ -388,27 +389,27 @@ export default function BillingScreen(props: {
               <div className="-mx-4 -my-4 overflow-x-auto">
                 <table className="w-full text-sm">
                   <thead><tr>
-                    <th className={`${th} pl-4 text-left`}>Particulars</th><th className={`${th} w-28 text-right`}>Quantity</th>
-                    <th className={`${th} w-28 text-right`}>Rate</th><th className={`${th} w-36 pr-4 text-right`}>Amount</th>
+                    <th className={`${th} pl-3 text-left sm:pl-4`}>Particulars</th><th className={`${th} w-20 text-right sm:w-28`}>Qty<span className="hidden sm:inline">uantity</span></th>
+                    <th className={`${th} w-20 text-right sm:w-28`}>Rate</th><th className={`${th} w-24 pr-3 text-right sm:w-36 sm:pr-4`}>Amount</th>
                   </tr></thead>
                   <tbody className="divide-y divide-slate-100">
                     {feedRows.map((f, i) => (
                       <tr key={f.feedItemId}>
-                        <td className="whitespace-nowrap py-1.5 pl-4 pr-2">{f.name}</td>
+                        <td className="py-1.5 pl-3 pr-1 sm:whitespace-nowrap sm:pl-4 sm:pr-2">{f.name}</td>
                         <td className="px-1 py-1.5"><input data-nav={`f-${i}-qty`} aria-label={`${f.name} quantity`} className="inp num font-semibold" inputMode="decimal" value={f.qty}
                           onChange={e => setFeedRows(rs => rs.map((r, j) => j === i ? { ...r, qty: e.target.value.replace(/[^\d.]/g, '') } : r))}
                           onFocus={e => e.currentTarget.select()} onKeyDown={e => onFeedKey(e, i, 'qty')} /></td>
                         <td className="px-1 py-1.5"><input data-nav={`f-${i}-rate`} aria-label={`${f.name} rate`} className="inp num text-slate-600" inputMode="decimal" value={f.rate}
                           onChange={e => setFeedRows(rs => rs.map((r, j) => j === i ? { ...r, rate: e.target.value.replace(/[^\d.]/g, '') } : r))}
                           onFocus={e => e.currentTarget.select()} onKeyDown={e => onFeedKey(e, i, 'rate')} /></td>
-                        <td className="whitespace-nowrap py-1.5 pl-2 pr-4 text-right tabular-nums">{feedAmt(f) ? amt(feedAmt(f)) : ''}</td>
+                        <td className="whitespace-nowrap py-1.5 pl-1 pr-3 text-right tabular-nums sm:pl-2 sm:pr-4">{feedAmt(f) ? amt(feedAmt(f)) : ''}</td>
                       </tr>
                     ))}
                   </tbody>
                   <tfoot><tr className="border-t border-slate-200 bg-slate-50 font-semibold">
-                    <td className="py-2 pl-4">Total</td>
-                    <td className="px-3 py-2 text-right tabular-nums">{showNum(totalQty)}</td><td />
-                    <td className="py-2 pl-2 pr-4 text-right tabular-nums">{totalAmount ? amt(totalAmount) : ''}</td>
+                    <td className="py-2 pl-3 sm:pl-4">Total</td>
+                    <td className="px-2 py-2 text-right tabular-nums sm:px-3">{showNum(totalQty)}</td><td />
+                    <td className="py-2 pl-1 pr-3 text-right tabular-nums sm:pl-2 sm:pr-4">{totalAmount ? amt(totalAmount) : ''}</td>
                   </tr></tfoot>
                 </table>
               </div>
@@ -416,7 +417,7 @@ export default function BillingScreen(props: {
 
             <Card title="Summary">
               <div className="flex flex-wrap items-end justify-between gap-4">
-                <label className="w-40"><span className={lab}>TCS</span>
+                <label className="w-full sm:w-40"><span className={lab}>TCS</span>
                   <input data-nav="tcs" className="inp num" aria-label="TCS (amount, or type 1% for a rate)" inputMode="decimal" value={tcsShown}
                     onChange={e => {
                       const v = e.target.value;
@@ -425,7 +426,7 @@ export default function BillingScreen(props: {
                     }}
                     onBlur={() => setTcsPct(null)} onFocus={e => e.currentTarget.select()}
                     onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); focusNav('save'); } }} /></label>
-                <div className="min-w-[14rem] rounded-lg bg-brand-50 px-5 py-3 text-right ring-1 ring-brand/20">
+                <div className="w-full rounded-lg sm:w-auto sm:min-w-[14rem] bg-brand-50 px-5 py-3 text-right ring-1 ring-brand/20">
                   <div className="text-xs font-semibold uppercase tracking-wide text-brand">Grand Total</div>
                   <div className="text-3xl font-extrabold tabular-nums text-slate-900">{grandTotal ? amt(grandTotal) : '0.00'}</div>
                 </div>

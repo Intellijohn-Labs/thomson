@@ -112,9 +112,9 @@ export default function ReceiptsClient(p: {
         <Card title="Paid against bills" aside={<span className={`text-xs font-medium ${balanced ? 'text-brand' : 'text-slate-500'}`}>{matchLine}</span>}>
           <datalist id="custbills">{custBills.map(b => <option key={b.billNo} value={String(b.billNo)}>{`Rs ${money(b.grandTotal)}`}</option>)}</datalist>
           <div className="max-h-[260px] space-y-2 overflow-y-auto pr-1">
-            <div className="grid grid-cols-[1fr_9rem_2rem] gap-2 text-xs font-medium text-slate-500"><span>Bill No.</span><span className="text-right">Amount</span><span /></div>
+            <div className="grid grid-cols-[1fr_7rem_2.25rem] sm:grid-cols-[1fr_9rem_2rem] gap-2 text-xs font-medium text-slate-500"><span>Bill No.</span><span className="text-right">Amount</span><span /></div>
             {allocs.map((a, i) => (
-              <div key={i} className="grid grid-cols-[1fr_9rem_2rem] items-center gap-2">
+              <div key={i} className="grid grid-cols-[1fr_7rem_2.25rem] sm:grid-cols-[1fr_9rem_2rem] items-center gap-2">
                 <TextIn list="custbills" aria-label={`Bill number ${i + 1}`} value={a.ref} onChange={e => setAlloc(i, { ref: e.target.value })} />
                 <TextIn num inputMode="decimal" aria-label={`Bill amount ${i + 1}`} value={a.amount} onChange={e => setAlloc(i, { amount: e.target.value.replace(/[^\d.]/g, '') })} />
                 {allocs.length > 1

@@ -18,6 +18,11 @@
   .btn-danger { @apply border-red-300 text-red-700 hover:bg-red-50; }
   .card { @apply rounded-md border border-slate-200 bg-white shadow-sm; }
   .th { @apply bg-slate-50 px-2 py-1.5 text-left text-xs font-semibold uppercase tracking-wide text-slate-500; }
+  @media (max-width: 639px) {
+    .inp, .btn { min-height: 44px; }
+    .inp { font-size: 16px; }
+    kbd { display: none; }
+  }
   kbd { @apply rounded border border-slate-300 bg-slate-50 px-1 font-mono text-[10px] text-slate-600; }
 }
 
