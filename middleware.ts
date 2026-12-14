@@ -5,6 +5,9 @@ import { AUTH_COOKIE, authToken, safeEqual } from './lib/auth';
 // AUTH_DISABLED=true: no login at all (only for a site that holds dummy data).
 // No APP_PASSWORD set: open while developing locally, but CLOSED (503) in production so a deployment can never be left unprotected.
 export async function middleware(req: NextRequest) {
+  // The Tally connector utility calls these with TALLY_API_KEY (checked inside the routes), so the web login must never redirect them.
+  const path = req.nextUrl.pathname;
+  if (path.startsWith('/api/tally/pull/') || path === '/api/tally/ack') return NextResponse.next();
   // Temporary switch: AUTH_DISABLED=true turns the login off (the login code stays). Remove it to turn the login back on.
   if (process.env.AUTH_DISABLED === 'true') return NextResponse.next();
   const password = process.env.APP_PASSWORD;

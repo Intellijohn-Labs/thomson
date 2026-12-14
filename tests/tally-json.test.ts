@@ -108,4 +108,23 @@ t('allocations that do not add up to the amount are blocked', () => throwsExport
 t('missing integration id / tally name blocks export', () => throwsExport(() => serializeReceiptsToTallyJson([receipt()], { ...S, integrationId: '', tallyName: '' }), /Integration ID, Tally name/));
 t('non-numeric integration id blocks export', () => throwsExport(() => serializeReceiptsToTallyJson([receipt()], { ...S, integrationId: 'abc' }), /must be a number/));
 
+console.log('API key');
+import { checkApiKey } from '../lib/apiKey';
+const hdr = (h: Record<string, string>) => (k: string) => h[k] ?? null;
+t('no TALLY_API_KEY configured -> 503', () => assert.deepEqual(checkApiKey(hdr({}), null, undefined), { ok: false, status: 503, error: 'TALLY_API_KEY is not configured on the server.' }));
+t('empty TALLY_API_KEY -> 503, even if a key is sent', () => assert.equal((checkApiKey(hdr({ 'x-api-key': '' }), '', '') as any).status, 503));
+t('missing key -> 401', () => assert.equal((checkApiKey(hdr({}), null, 'k1') as any).status, 401));
+t('wrong key -> 401 (bearer, header, query)', () => {
+  assert.equal((checkApiKey(hdr({ authorization: 'Bearer nope' }), null, 'k1') as any).status, 401);
+  assert.equal((checkApiKey(hdr({ 'x-api-key': 'nope' }), null, 'k1') as any).status, 401);
+  assert.equal((checkApiKey(hdr({}), 'nope', 'k1') as any).status, 401);
+});
+t('right key accepted as Bearer, x-api-key or ?api_key', () => {
+  assert.equal(checkApiKey(hdr({ authorization: 'Bearer k1' }), null, 'k1').ok, true);
+  assert.equal(checkApiKey(hdr({ authorization: 'bearer k1' }), null, 'k1').ok, true);
+  assert.equal(checkApiKey(hdr({ 'x-api-key': 'k1' }), null, 'k1').ok, true);
+  assert.equal(checkApiKey(hdr({}), 'k1', 'k1').ok, true);
+});
+t('a key that is only a prefix of the real one is refused', () => assert.equal((checkApiKey(hdr({ 'x-api-key': 'k' }), null, 'k1') as any).status, 401));
+
 console.log(`\n${passed} passed${process.exitCode ? ', some FAILED' : ''}`);
