@@ -159,7 +159,7 @@ export default function BillingScreen(props: {
     if (!rows.some(r => r.branchId) && !(await ask('No branch entered. Save anyway?'))) return null; // asks, never blocks
     if (!matched && branchQty !== 0 &&
       !(await ask(`The branches add up to ${num(branchQty)} bags, but the items add up to ${num(totalQty)} bags. Save the bill anyway?`))) return null;
-    if (status === 'Synced' && !confirm('This bill was already sent to Tally.\n\nIf you save a change, it will be marked "Changed after sending" and will not be sent again unless you choose to.\n\nSave the change?')) return null;
+    if (status === 'Synced' && !(await ask('This bill was already sent to Tally. If you save a change, it will be marked "Changed after sending" and will not be sent again unless you choose to. Save the change?'))) return null;
     setBusy(true);
     const res = await A.saveBill({
       id: billId, billNo, date, customerId, remarks, tcsRate: n(tcsRate), tcs, damagedQty: n(damQty), damagedRate: n(damRate),
