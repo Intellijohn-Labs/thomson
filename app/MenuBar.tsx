@@ -12,7 +12,7 @@ const target = (it: { label: string; href?: string }) => {
   const base = h.split('?')[0];
   return BUILT.has(base) || BUILT_PREFIX.some(p => base.startsWith(p)) ? h : `/soon?name=${encodeURIComponent(it.label)}`;
 };
-const BUILT_PREFIX: string[] = [];
+const BUILT_PREFIX: string[] = ['/reports/'];
 
 const SPLIT = (group: string, kind: 'cash' | 'credit'): Item => ({
   label: `${group} ${kind === 'cash' ? 'Cash' : 'Credit'}`, href: `/reports/splitup-${group.toLowerCase().replace(/[^a-z]/g, '')}-${kind}`,
