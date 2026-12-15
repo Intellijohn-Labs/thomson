@@ -42,6 +42,8 @@ export default function BillingScreen(props: {
   const [rows, setRows] = useState<BranchRow[]>(blankRows);
   const [feedRows, setFeedRows] = useState<FeedRow[]>(freshFeeds);
   const [remarks, setRemarks] = useState('');
+  const [damQty, setDamQty] = useState(''); // 'Damaged Feed' row: stored and shown, never part of totals / stock / Tally
+  const [damRate, setDamRate] = useState('');
   const [tcsRate, setTcsRate] = useState('0');
   const [tcsOverride, setTcsOverride] = useState<string | null>(null);
   const [tcsPct, setTcsPct] = useState<string | null>(null); // text while typing "1%" in the TCS box
@@ -123,6 +125,7 @@ export default function BillingScreen(props: {
       const it = b.items.find(i => i.feedItemId === f.id);
       return { feedItemId: f.id, name: f.name, qty: it ? String(it.qty) : '', rate: String(it ? it.rate : f.rate) };
     }));
+    setDamQty(b.damagedQty ? String(b.damagedQty) : ''); setDamRate(b.damagedRate ? String(b.damagedRate) : '');
     setRemarks(b.remarks); setTcsRate(String(b.tcsRate)); setTcsOverride(String(b.tcs)); setTcsPct(null); setMsg(null);
   }, [customers, branches, feeds]);
 
@@ -130,7 +133,7 @@ export default function BillingScreen(props: {
     const { getNextBillNo } = await import('../actions');
     setBillNo(await getNextBillNo()); setBillId(undefined); setStatus(null); setDate(todayInput());
     setCustomerId(null); setCustQuery(''); setRows(blankRows()); setFeedRows(freshFeeds());
-    setRemarks(''); setTcsRate('0'); setTcsOverride(null); setTcsPct(null); setMsg(null);
+    setDamQty(''); setDamRate(''); setRemarks(''); setTcsRate('0'); setTcsOverride(null); setTcsPct(null); setMsg(null);
     focusAfter('customer');
   }, [freshFeeds]);
 
@@ -154,7 +157,7 @@ export default function BillingScreen(props: {
     if (status === 'Synced' && !confirm('This bill was already sent to Tally.\n\nIf you save a change, it will be marked "Changed after sending" and will not be sent again unless you choose to.\n\nSave the change?')) return null;
     setBusy(true);
     const res = await saveBill({
-      id: billId, billNo, date, customerId, remarks, tcsRate: n(tcsRate), tcs,
+      id: billId, billNo, date, customerId, remarks, tcsRate: n(tcsRate), tcs, damagedQty: n(damQty), damagedRate: n(damRate),
       items: feedRows.map(f => ({ feedItemId: f.feedItemId, qty: n(f.qty), rate: n(f.rate) })),
       branches: rows.filter(r => r.branchId).map(r => ({ branchId: r.branchId!, qty: n(r.qty) })),
     });
@@ -164,7 +167,7 @@ export default function BillingScreen(props: {
     if (b) loadBill(b);
     setMsg({ type: 'ok', text: 'Bill saved.' });
     return res.billNo;
-  }, [customerId, totalQty, matched, branchQty, billId, billNo, date, remarks, tcsRate, tcs, feedRows, rows, loadBill, status]);
+  }, [customerId, totalQty, matched, branchQty, billId, billNo, date, remarks, tcsRate, tcs, feedRows, rows, loadBill, status, damQty, damRate]);
 
   const openPrint = async () => {
     const no = await save();
@@ -207,6 +210,9 @@ export default function BillingScreen(props: {
   const printOpenRef = useRef(false); printOpenRef.current = printData !== null;
   const saveRef = useRef(save); saveRef.current = save;
   const newRef = useRef(newBill); newRef.current = newBill;
+  const goRef = useRef(go); goRef.current = go;
+  const printRef = useRef(printPage); printRef.current = printPage;
+  const busyRef = useRef(busy); busyRef.current = busy;
   useEffect(() => {
     const h = (e: KeyboardEvent) => {
       if (printOpenRef.current) { // print window open: Ctrl+S / F2 / F3 / F4 do nothing (and no browser default)
@@ -214,6 +220,14 @@ export default function BillingScreen(props: {
         return;
       }
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') { e.preventDefault(); saveRef.current(); }
+      else if (!e.ctrlKey && !e.metaKey && !e.altKey && ['p', 'v', 'b', 'n'].includes(e.key.toLowerCase())
+        && !(e.target as HTMLElement | null)?.closest?.('input,textarea,select,[contenteditable="true"]') && !busyRef.current) {
+        // P = print (dot matrix), V = show bill (A5 view), B / N = back / next, when the cursor is not in a text box
+        e.preventDefault();
+        const k = e.key.toLowerCase();
+        if (k === 'p') printRef.current('dot', true); else if (k === 'v') printRef.current('a5', false);
+        else goRef.current(k === 'b' ? 'prev' : 'next');
+      }
       else if (((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'n') || (e.altKey && e.key.toLowerCase() === 'n')) { e.preventDefault(); newRef.current(); } // browsers keep Ctrl+N for a new window; Alt+N always works
     };
     window.addEventListener('keydown', h);
@@ -252,12 +266,12 @@ export default function BillingScreen(props: {
   const onFeedKey = (e: React.KeyboardEvent, i: number, col: 'qty' | 'rate') => {
     if (e.key === 'Enter') {
       e.preventDefault();
-      if (col === 'qty' && n(feedRows[i].qty) > 0) focusNav(`f-${i}-rate`);
-      else if (i + 1 < feedRows.length) focusNav(`f-${i + 1}-qty`);
+      if (col === 'qty' && n(i === feedRows.length ? damQty : feedRows[i].qty) > 0) focusNav(`f-${i}-rate`);
+      else if (i + 1 <= feedRows.length) focusNav(`f-${i + 1}-qty`);
       else focusNav('tcs');
     } else if (e.key === 'ArrowDown') {
       e.preventDefault();
-      if (i + 1 < feedRows.length) focusNav(`f-${i + 1}-${col}`);
+      if (i + 1 <= feedRows.length) focusNav(`f-${i + 1}-${col}`);
     } else if (e.key === 'ArrowUp' && i > 0) { e.preventDefault(); focusNav(`f-${i - 1}-${col}`); }
   };
 
@@ -304,7 +318,7 @@ export default function BillingScreen(props: {
 
   return (
     <>
-      <Page title="Credit Sales" actions={actions}
+      <Page title="Credit Sales" actions={actions} status="PRESS 'P' TO PRINT BILL & 'V' TO SHOW BILL. PRESS 'B' / 'N' FOR BACK-NEXT."
         badge={billId && status ? <span className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${statusClass(status)}`}>{statusLabel(status)}</span> : null}>
         <div className="grid items-start gap-4 lg:grid-cols-2">
           {/* ------------ Left: bill details, branches, remarks ------------ */}
@@ -404,6 +418,14 @@ export default function BillingScreen(props: {
                         <td className="whitespace-nowrap py-1.5 pl-1 pr-3 text-right tabular-nums sm:pl-2 sm:pr-4">{feedAmt(f) ? amt(feedAmt(f)) : ''}</td>
                       </tr>
                     ))}
+                    <tr className="bg-amber-50/40">
+                      <td className="py-1.5 pl-3 pr-1 sm:whitespace-nowrap sm:pl-4 sm:pr-2">Damaged Feed<div className="text-[10px] font-normal text-slate-400">not in total</div></td>
+                      <td className="px-1 py-1.5"><input data-nav={`f-${feedRows.length}-qty`} aria-label="Damaged Feed quantity" className="inp num font-semibold" inputMode="decimal" value={damQty}
+                        onChange={e => setDamQty(e.target.value.replace(/[^\d.]/g, ''))} onFocus={e => e.currentTarget.select()} onKeyDown={e => onFeedKey(e, feedRows.length, 'qty')} /></td>
+                      <td className="px-1 py-1.5"><input data-nav={`f-${feedRows.length}-rate`} aria-label="Damaged Feed rate" className="inp num text-slate-600" inputMode="decimal" value={damRate}
+                        onChange={e => setDamRate(e.target.value.replace(/[^\d.]/g, ''))} onFocus={e => e.currentTarget.select()} onKeyDown={e => onFeedKey(e, feedRows.length, 'rate')} /></td>
+                      <td className="whitespace-nowrap py-1.5 pl-1 pr-3 text-right tabular-nums text-slate-400 sm:pl-2 sm:pr-4">{n(damQty) * n(damRate) ? amt(n(damQty) * n(damRate)) : ''}</td>
+                    </tr>
                   </tbody>
                   <tfoot><tr className="border-t border-slate-200 bg-slate-50 font-semibold">
                     <td className="py-2 pl-3 sm:pl-4">Total</td>

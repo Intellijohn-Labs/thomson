@@ -63,6 +63,8 @@ model Bill {
   tallyStatus String       @default("Pending") // Pending | Synced
   tallyMasterId String?
   syncedAt    DateTime?    // set when the Tally connector acknowledges the import
+  damagedQty  Float        @default(0) // 'Damaged Feed' row: stored and shown, but NOT part of totals, stock or Tally
+  damagedRate Float        @default(0)
   createdAt   DateTime     @default(now())
   updatedAt   DateTime     @updatedAt
   items       BillItem[]

@@ -5,6 +5,7 @@ export type FeedDTO = { id: number; name: string; rate: number; bagWeight: numbe
 export type BillDTO = {
   id: number; billNo: number; date: string; customerId: number; remarks: string;
   tcsRate: number; tcs: number; totalQty: number; totalAmount: number; grandTotal: number; tallyStatus: string;
+  damagedQty?: number; damagedRate?: number;
   items: { feedItemId: number | null; name: string; qty: number; rate: number }[];
   branches: { branchId: number | null; code: string; name: string; qty: number }[];
 };
@@ -12,6 +13,7 @@ export type BillDTO = {
 export type SavePayload = {
   id?: number; billNo?: number; date: string; customerId: number; remarks: string;
   tcsRate: number; tcs: number;
+  damagedQty?: number; damagedRate?: number;
   items: { feedItemId: number; qty: number; rate: number }[];
   branches: { branchId: number; qty: number }[];
 };

@@ -17,7 +17,7 @@ function toDTO(b: any): BillDTO {
   return {
     id: b.id, billNo: b.billNo, date: b.date.toISOString().slice(0, 10), customerId: b.customerId,
     remarks: b.remarks, tcsRate: b.tcsRate, tcs: b.tcs, totalQty: b.totalQty, totalAmount: b.totalAmount,
-    grandTotal: b.grandTotal, tallyStatus: b.tallyStatus,
+    grandTotal: b.grandTotal, tallyStatus: b.tallyStatus, damagedQty: b.damagedQty ?? 0, damagedRate: b.damagedRate ?? 0,
     items: b.items.map((i: any) => ({ feedItemId: i.feedItemId, name: i.name, qty: i.qty, rate: i.rate })),
     branches: b.branches.map((x: any) => ({ branchId: x.branchId, code: x.code, name: x.name, qty: x.qty })),
   };
@@ -75,6 +75,7 @@ export async function saveBill(p: SavePayload): Promise<{ ok: true; billNo: numb
     const data = {
       date: new Date(p.date + 'T00:00:00.000Z'), customerId: p.customerId, remarks: p.remarks,
       totalQty, totalAmount, tcsRate: p.tcsRate, tcs, grandTotal,
+      damagedQty: Math.max(0, Number(p.damagedQty) || 0), damagedRate: Math.max(0, Number(p.damagedRate) || 0), // stored only; not in totals
     };
 
     const billNo = await db.$transaction(async tx => {

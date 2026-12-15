@@ -109,8 +109,8 @@ export const thc = 'sticky top-0 z-10 whitespace-nowrap border-b border-slate-20
 export const tdc = 'whitespace-nowrap px-3 py-2';
 
 /** Page shell: title, content, sticky action bar. Enter moves to the next [data-f] field; Esc leaves a field. */
-export function Page({ title, badge, onLastEnter, actions, children, wide }: {
-  title: string; badge?: React.ReactNode; onLastEnter?: () => void; actions: React.ReactNode; children: React.ReactNode; wide?: boolean;
+export function Page({ title, badge, onLastEnter, actions, children, wide, status }: {
+  status?: string; title: string; badge?: React.ReactNode; onLastEnter?: () => void; actions: React.ReactNode; children: React.ReactNode; wide?: boolean;
 }) {
   const onKey = (e: React.KeyboardEvent<HTMLElement>) => {
     const t = e.target as HTMLElement;
@@ -124,7 +124,7 @@ export function Page({ title, badge, onLastEnter, actions, children, wide }: {
     else onLastEnter?.();
   };
   return (
-    <main className="min-h-[calc(100vh-57px)] bg-slate-50 pb-6 text-slate-800 sm:pb-24" onKeyDown={onKey}>
+    <main className="min-h-[calc(100vh-57px)] bg-slate-50 pb-6 text-slate-800 sm:pb-28" onKeyDown={onKey}>
       <div className={`mx-auto px-4 py-4 ${wide ? 'max-w-[1400px]' : 'max-w-[1280px]'}`}>
         <div className="mb-3 flex flex-wrap items-center gap-3">
           <h1 className="text-xl font-semibold text-slate-900">{title}</h1>{badge}
@@ -133,6 +133,7 @@ export function Page({ title, badge, onLastEnter, actions, children, wide }: {
       </div>
       <div className="border-t border-slate-200 bg-white sm:fixed sm:inset-x-0 sm:bottom-0 sm:z-40 sm:border-t sm:bg-white/95 sm:backdrop-blur print:hidden">
         <div className={`mx-auto grid grid-cols-2 gap-2 px-4 py-3 sm:flex sm:flex-wrap sm:items-center sm:pl-16 ${wide ? 'max-w-[1400px]' : 'max-w-[1280px]'}`}>{actions}</div>
+        {status && <div className={`mx-auto px-4 pb-2 font-mono text-[11px] uppercase tracking-wide text-slate-500 sm:pl-16 ${wide ? 'max-w-[1400px]' : 'max-w-[1280px]'}`}>{status}</div>}
       </div>
     </main>
   );
