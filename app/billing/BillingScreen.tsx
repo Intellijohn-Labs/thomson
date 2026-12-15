@@ -253,8 +253,8 @@ export default function BillingScreen(props: {
       e.preventDefault();
       const row = rows[i];
       if (row.branchId) focusNav(`b-${i}-qty`);
-      else if (row.query.trim() === '') focusNav('remarks'); // empty branch row: done with branches
-      else if (lookup[hi]) pickBranch(i, lookup[hi]);
+      else if (lookup[hi]) pickBranch(i, lookup[hi]); // Enter on the highlighted branch selects it and moves to its quantity
+      else if (row.query.trim() === '') focusNav('remarks'); // nothing to pick (no branches at all): move on
     } else if (e.key === 'Escape') (e.target as HTMLElement).blur();
   };
 
@@ -472,7 +472,7 @@ export default function BillingScreen(props: {
                 {!lookup.length && <tr><td colSpan={3} className="px-3 py-4 text-center text-slate-500">No branch found.</td></tr>}
               </tbody>
             </table>
-            <div className="sticky bottom-0 border-t border-slate-100 bg-slate-50 px-3 py-1.5 text-xs text-slate-500">Press F3 For Master Creation</div>
+            <div className="sticky bottom-0 border-t border-slate-100 bg-slate-50 px-3 py-1.5 text-xs text-slate-500">Enter = select · Tab = skip this row · Press F3 For Master Creation</div>
           </div>
         )}
         {msg && <Toast type={msg.type}>{msg.text}</Toast>}
