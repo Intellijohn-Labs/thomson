@@ -210,11 +210,11 @@ export default function BillingScreen(props: {
   useEffect(() => {
     const h = (e: KeyboardEvent) => {
       if (printOpenRef.current) { // print window open: Ctrl+S / F2 / F3 / F4 do nothing (and no browser default)
-        if (((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') || ['F2', 'F3', 'F4'].includes(e.key)) e.preventDefault();
+        if (((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') || /^F\d+$/.test(e.key)) e.preventDefault();
         return;
       }
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') { e.preventDefault(); saveRef.current(); }
-      else if (e.key === 'F2') { e.preventDefault(); newRef.current(); }
+      else if (((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'n') || (e.altKey && e.key.toLowerCase() === 'n')) { e.preventDefault(); newRef.current(); } // browsers keep Ctrl+N for a new window; Alt+N always works
     };
     window.addEventListener('keydown', h);
     return () => window.removeEventListener('keydown', h);
@@ -298,7 +298,7 @@ export default function BillingScreen(props: {
       <Btn icon="printer" onClick={() => printPage('dot', true)}>Dot Matrix Print</Btn>
       <Btn icon="eye" onClick={() => printPage('a5', false)}>A5 View</Btn>
       <Btn icon="file" onClick={() => printPage('a5', true)}>A5 Print</Btn>
-      <Btn icon="x" className="ml-auto" aria-label="Close" title="Close (start a new blank bill, F2)" onClick={() => newBill()}>Close <kbd>F2</kbd></Btn>
+      <Btn icon="x" className="ml-auto" aria-label="Close" title="Close (start a new blank bill, Ctrl+N or Alt+N)" onClick={() => newBill()}>Close <kbd>Ctrl+N</kbd></Btn>
     </>
   );
 

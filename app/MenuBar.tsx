@@ -3,23 +3,60 @@ import { usePathname, useRouter } from 'next/navigation';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { logout } from './login/actions';
 
-type Item = { label: string; href: string; hint?: string; action?: 'print' | 'logout' } | 'sep';
+type Item = { label: string; href?: string; hint?: string; action?: 'print' | 'logout' | 'refresh' | 'backup'; disabled?: boolean; needsClosedDay?: boolean; children?: Item[] } | 'sep';
+
+// Screens that are already built. Any other menu target opens the "not built yet" window instead of failing.
+const BUILT = new Set(['/billing', '/bills', '/receipts', '/admin']);
+const target = (it: { label: string; href?: string }) => {
+  const h = it.href ?? '';
+  const base = h.split('?')[0];
+  return BUILT.has(base) || BUILT_PREFIX.some(p => base.startsWith(p)) ? h : `/soon?name=${encodeURIComponent(it.label)}`;
+};
+const BUILT_PREFIX: string[] = [];
+
+const SPLIT = (group: string, kind: 'cash' | 'credit'): Item => ({
+  label: `${group} ${kind === 'cash' ? 'Cash' : 'Credit'}`, href: `/reports/splitup-${group.toLowerCase().replace(/[^a-z]/g, '')}-${kind}`,
+});
 const MENUS: { label: string; items: Item[] }[] = [
   { label: 'File', items: [
-    { label: 'New Credit Sales Bill', href: '/billing', hint: 'F4' },
-    { label: 'Bills', href: '/bills' },
+    { label: 'Agency Address', href: '/agency' },
+    { label: 'Backup', href: '/api/backup', action: 'backup' },
+    { label: 'Refresh', action: 'refresh' },
     'sep',
-    { label: 'Log out', href: '/login', action: 'logout' },
+    { label: 'Rebuild Index', disabled: true },
+    'sep',
+    { label: 'Day Sales Closing', href: '/day?mode=close' },
+    { label: 'Day Sales Opening', href: '/day?mode=open', needsClosedDay: true },
+    'sep',
+    { label: 'User Login...', href: '/login', action: 'logout' },
+    { label: 'Exit', href: '/login', action: 'logout' },
   ] },
   { label: 'Entry Forms', items: [
-    { label: 'Credit Sales', href: '/billing', hint: 'F4' },
-    { label: 'Receipts', href: '/receipts' },
+    { label: 'Purchase', href: '/purchase' },
     'sep',
-    { label: 'Customer Master', href: '/admin?tab=customers' },
+    { label: 'Credit Bill Customer Master', href: '/admin?tab=customers' },
+    { label: 'Cash Bill Customer Master', href: '/admin?tab=cashcustomers', hint: 'F2' },
     { label: 'Branch Master', href: '/admin?tab=branches', hint: 'F3' },
+    'sep',
+    { label: 'Credit Sales', href: '/billing', hint: 'F4' },
+    { label: 'Cash Sales', href: '/cash-sales', hint: 'F5' },
+    'sep',
+    { label: 'Receipts', href: '/receipts' },
     { label: 'Feed Items', href: '/admin?tab=feeds' },
   ] },
   { label: 'Report', items: [
+    { label: 'Credit Sales Statement', href: '/reports/credit-statement', hint: 'F6' },
+    { label: 'Cash Sales Statement', href: '/reports/cash-statement', hint: 'F7' },
+    { label: 'Sales Splitup', children: [
+      SPLIT('Pre-starter', 'cash'), SPLIT('Pre-starter', 'credit'), SPLIT('Starter', 'cash'), SPLIT('Starter', 'credit'), SPLIT('Finisher', 'cash'), SPLIT('Finisher', 'credit'),
+    ] },
+    'sep',
+    { label: 'Credit Bill wise Statement', href: '/reports/credit-billwise', hint: 'F8' },
+    { label: 'Cash Bill wise Statement', href: '/reports/cash-billwise', hint: 'F9' },
+    'sep',
+    { label: 'Customer wise Report', href: '/reports/customer-wise', hint: 'F11' },
+    { label: 'Sales Summary', href: '/reports/summary', hint: 'F12' },
+    'sep',
     { label: 'Bills', href: '/bills' },
   ] },
   { label: 'Tools', items: [
@@ -30,52 +67,106 @@ const MENUS: { label: string; items: Item[] }[] = [
     { label: 'Tally Settings', href: '/admin?tab=tally' },
   ] },
 ];
+// function-key shortcuts (Alt+F11 / Alt+F12 as well, because browsers keep F11 for full screen and F12 for developer tools)
+const FKEYS: Record<string, [string, string]> = {
+  F2: ['/admin?tab=cashcustomers', 'Cash Bill Customer Master'], F3: ['/admin?tab=branches', 'Branch Master'], F4: ['/billing', 'Credit Sales'], F5: ['/cash-sales', 'Cash Sales'],
+  F6: ['/reports/credit-statement', 'Credit Sales Statement'], F7: ['/reports/cash-statement', 'Cash Sales Statement'],
+  F8: ['/reports/credit-billwise', 'Credit Bill wise Statement'], F9: ['/reports/cash-billwise', 'Cash Bill wise Statement'],
+  F11: ['/reports/customer-wise', 'Customer wise Report'], F12: ['/reports/summary', 'Sales Summary'],
+};
+const ALL_ITEMS = (items: Item[]): Item[] => items.flatMap(i => (i === 'sep' ? [] : i.children ? [i, ...ALL_ITEMS(i.children)] : [i]));
 
 export default function MenuBar({ company }: { company: string }) {
   const router = useRouter();
   const path = usePathname();
   const [open, setOpen] = useState<string | null>(null);
+  const [sub, setSub] = useState<string | null>(null);
   const [drawer, setDrawer] = useState(false);
+  const [hasClosed, setHasClosed] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
 
-  const run = (it: { href: string; action?: 'print' | 'logout' }) => {
-    if (it.action === 'logout') { setOpen(null); setDrawer(false); logout(); return; }
+  const closeAll = () => { setOpen(null); setSub(null); setDrawer(false); };
+
+  const go = useCallback((href: string) => {
+    closeAll();
+    // an unsaved new bill on a sales screen: ask before leaving
+    if (document.body.dataset.billDirty === '1' && !confirm('This bill has not been saved.\n\nLeave this page and lose it?')) return;
+    router.push(href);
+  }, [router]);
+
+  const run = (it: Exclude<Item, 'sep'>) => {
+    if (it.disabled || (it.needsClosedDay && !hasClosed)) return;
+    if (it.action === 'logout') { closeAll(); logout(); return; }
+    if (it.action === 'refresh') { closeAll(); router.refresh(); return; }
+    if (it.action === 'backup') { closeAll(); window.location.href = '/api/backup'; return; }
     if (it.action === 'print') {
-      setOpen(null); setDrawer(false);
+      closeAll();
       if (path.startsWith('/billing')) window.dispatchEvent(new Event('thomson:print-window'));
       else alert('Open a bill on the Credit Sales screen first, then choose this again.');
       return;
     }
-    go(it.href);
+    go(target(it));
   };
 
-  const go = useCallback((href: string) => {
-    setOpen(null); setDrawer(false);
-    // an unsaved new bill on the billing screen: ask before leaving
-    if (path.startsWith('/billing') && document.body.dataset.billDirty === '1' &&
-      !confirm('This bill has not been saved.\n\nLeave this page and lose it?')) return;
-    router.push(href);
-  }, [path, router]);
-
-  // warm up every menu destination so page changes feel instant
+  // which days are closed (decides whether "Day Sales Opening" is available); read when the File menu opens
   useEffect(() => {
-    MENUS.forEach(m => m.items.forEach(it => { if (it !== 'sep' && !it.action) router.prefetch(it.href); }));
+    if (open !== 'File' && !drawer) return;
+    fetch('/api/day/closed').then(r => (r.ok ? r.json() : { days: [] })).then(j => setHasClosed((j.days ?? []).length > 0)).catch(() => setHasClosed(false));
+  }, [open, drawer]);
+
+  // warm up the menu destinations that exist so page changes feel instant
+  useEffect(() => {
+    ALL_ITEMS(MENUS.flatMap(m => m.items)).forEach(it => {
+      if (it !== 'sep' && it.href && !it.action) { const t = target(it); if (!t.startsWith('/soon')) router.prefetch(t); }
+    });
   }, [router]);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') { setOpen(null); setDrawer(false); }
-      if (e.key !== 'F3' && e.key !== 'F4') return;
-      e.preventDefault(); // stop the browser's own F3 / F4
+      if (e.key === 'Escape') closeAll();
+      const mapped = FKEYS[e.key];
+      const isF = /^F(2|3|4|5|6|7|8|9|11|12)$/.test(e.key);
+      if (!isF || e.ctrlKey || e.metaKey || e.shiftKey) return; // Ctrl+F5 etc. keep their browser meaning
+      if (e.altKey && e.key !== 'F11' && e.key !== 'F12') return; // Alt+F4 belongs to the system
+      e.preventDefault(); // stop the browser's own function-key action where it allows that
       if (document.body.dataset.printOpen === '1') return; // print window open: do nothing
-      go(e.key === 'F3' ? '/admin?tab=branches' : '/billing');
+      if (mapped) go(target({ label: mapped[1], href: mapped[0] }));
     };
-    const down = (e: MouseEvent) => { if (ref.current && !ref.current.contains(e.target as Node)) setOpen(null); };
+    const down = (e: MouseEvent) => { if (ref.current && !ref.current.contains(e.target as Node)) { setOpen(null); setSub(null); } };
     window.addEventListener('keydown', onKey); window.addEventListener('mousedown', down);
     return () => { window.removeEventListener('keydown', onKey); window.removeEventListener('mousedown', down); };
   }, [go]);
 
   if (path === '/login') return null; // nothing to open before logging in
+
+  const off = (it: Exclude<Item, 'sep'>) => !!it.disabled || (!!it.needsClosedDay && !hasClosed);
+  const rowCls = (it: Exclude<Item, 'sep'>) => off(it) ? 'cursor-not-allowed text-slate-300' : 'text-slate-700 hover:bg-brand-50 hover:text-brand';
+
+  const renderItems = (items: Item[], menu: string) => items.map((it, i) => {
+    if (it === 'sep') return <hr key={i} className="my-1 border-slate-100" />;
+    if (it.children) {
+      return (
+        <div key={it.label} className="relative" onMouseEnter={() => setSub(it.label)}>
+          <button className={`flex w-full items-center justify-between gap-6 px-3 py-2 text-left text-sm ${sub === it.label ? 'bg-brand-50 text-brand' : 'text-slate-700 hover:bg-brand-50 hover:text-brand'}`}
+            onClick={() => setSub(s => (s === it.label ? null : it.label))}>
+            <span>{it.label}</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="h-3.5 w-3.5"><polyline points="9 18 15 12 9 6" /></svg>
+          </button>
+          {sub === it.label && (
+            <div className="absolute left-full top-0 z-50 ml-0.5 min-w-[200px] rounded-lg border border-slate-200 bg-white py-1 shadow-lg">
+              {renderItems(it.children, menu)}
+            </div>
+          )}
+        </div>
+      );
+    }
+    return (
+      <button key={it.label} disabled={off(it)} onClick={() => run(it)} onMouseEnter={() => setSub(null)}
+        className={`flex w-full items-center justify-between gap-6 px-3 py-2 text-left text-sm ${rowCls(it)}`}>
+        <span>{it.label}</span>{it.hint && <kbd>{it.hint}</kbd>}
+      </button>
+    );
+  });
+
   return (
     <header className="sticky top-0 z-50 border-b border-slate-200 bg-white print:hidden">
       <div className="mx-auto flex h-14 max-w-[1400px] items-center gap-6 px-4">
@@ -91,19 +182,14 @@ export default function MenuBar({ company }: { company: string }) {
             <div key={m.label} className="relative">
               <button
                 className={`flex h-9 items-center gap-1 rounded-md px-3 text-sm font-medium transition-colors ${open === m.label ? 'bg-brand-50 text-brand' : 'text-slate-700 hover:bg-slate-100'}`}
-                onClick={() => setOpen(o => (o === m.label ? null : m.label))}
-                onMouseEnter={() => open && setOpen(m.label)}>
+                onClick={() => { setSub(null); setOpen(o => (o === m.label ? null : m.label)); }}
+                onMouseEnter={() => { if (open) { setSub(null); setOpen(m.label); } }}>
                 {m.label}
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="h-3.5 w-3.5 opacity-60"><polyline points="6 9 12 15 18 9" /></svg>
               </button>
               {open === m.label && (
-                <div className="absolute left-0 top-full z-50 mt-1 min-w-[230px] rounded-lg border border-slate-200 bg-white py-1 shadow-lg">
-                  {m.items.map((it, i) => it === 'sep' ? <hr key={i} className="my-1 border-slate-100" /> : (
-                    <button key={it.label} onClick={() => run(it)}
-                      className="flex w-full items-center justify-between gap-6 px-3 py-2 text-left text-sm text-slate-700 hover:bg-brand-50 hover:text-brand">
-                      <span>{it.label}</span>{it.hint && <kbd>{it.hint}</kbd>}
-                    </button>
-                  ))}
+                <div className="absolute left-0 top-full z-50 mt-1 min-w-[250px] rounded-lg border border-slate-200 bg-white py-1 shadow-lg">
+                  {renderItems(m.items, m.label)}
                 </div>
               )}
             </div>
@@ -117,10 +203,10 @@ export default function MenuBar({ company }: { company: string }) {
             {MENUS.map(m => (
               <div key={m.label} className="py-1">
                 <div className="px-4 py-1 text-xs font-semibold uppercase tracking-wide text-slate-400">{m.label}</div>
-                {m.items.map((it, i) => it === 'sep' ? <hr key={i} className="my-1 border-slate-100" /> : (
-                  <button key={it.label} onClick={() => run(it)}
-                    className="flex min-h-[44px] w-full items-center px-4 text-left text-sm text-slate-700 active:bg-brand-50">{it.label}</button>
-                ))}
+                {m.items.flatMap((it, i) => it === 'sep' ? [<hr key={`s${i}`} className="my-1 border-slate-100" />]
+                  : it.children ? it.children.map(c => c === 'sep' ? null : <button key={c.label} onClick={() => run(c)} className="flex min-h-[44px] w-full items-center px-4 text-left text-sm text-slate-700 active:bg-brand-50">{it.label}: {c.label}</button>)
+                  : [<button key={it.label} disabled={off(it)} onClick={() => run(it)}
+                      className={`flex min-h-[44px] w-full items-center px-4 text-left text-sm ${off(it) ? 'text-slate-300' : 'text-slate-700 active:bg-brand-50'}`}>{it.label}</button>])}
               </div>
             ))}
           </div>
