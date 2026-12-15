@@ -3,91 +3,94 @@ generator client {
 }
 
 datasource db {
-  provider = "postgresql"
+  provider  = "postgresql"
   url       = env("DATABASE_URL") // Supabase pooled connection (used by the app)
-  directUrl = env("DIRECT_URL")   // Supabase direct/session connection (used to create tables)
+  directUrl = env("DIRECT_URL") // Supabase direct/session connection (used to create tables)
 }
 
 model Customer {
-  id          Int      @id @default(autoincrement())
+  id          Int        @id @default(autoincrement())
   name        String
-  address     String   @default("")
-  place       String   @default("")
-  gstin       String   @default("")
-  phone       String   @default("")
-  tallyLedger String   @default("")
+  address     String     @default("")
+  place       String     @default("")
+  gstin       String     @default("")
+  phone       String     @default("")
+  tallyLedger String     @default("")
   pin         String?
-  state       String?  @default("32-KERALA")
-  country     String?  @default("India")
+  state       String?    @default("32-KERALA")
+  country     String?    @default("India")
   district    String?
   tin         String?
   cstNo       String?
   openingDr   Float?
   advanceCr   Float?
-  kind        String   @default("credit") // credit | cash (two separate customer lists)
+  kind        String     @default("credit") // credit | cash (two separate customer lists)
   branches    Branch[]
   bills       Bill[]
+  cashBills   CashBill[]
   receipts    Receipt[]
 }
 
 model Branch {
-  id          Int          @id @default(autoincrement())
-  code        String       @unique
-  name        String
-  place       String       @default("")
-  tallyLedger String       @default("")
-  customerId  Int?
-  customer    Customer?    @relation(fields: [customerId], references: [id], onDelete: SetNull)
-  billLines   BillBranch[]
+  id            Int              @id @default(autoincrement())
+  code          String           @unique
+  name          String
+  place         String           @default("")
+  tallyLedger   String           @default("")
+  customerId    Int?
+  customer      Customer?        @relation(fields: [customerId], references: [id], onDelete: SetNull)
+  billLines     BillBranch[]
+  cashBillLines CashBillBranch[]
 }
 
 model FeedItem {
-  id             Int        @id @default(autoincrement())
+  id             Int            @id @default(autoincrement())
   name           String
-  rate           Float      @default(0)
-  bagWeight      Float      @default(50)
-  tallyStockItem String     @default("")
-  sortOrder      Int        @default(0)
+  rate           Float          @default(0)
+  bagWeight      Float          @default(50)
+  tallyStockItem String         @default("")
+  sortOrder      Int            @default(0)
   productCode    String?
-  unit           String?    @default("BAGS")
-  gstRate        Float?     @default(0)
+  unit           String?        @default("BAGS")
+  gstRate        Float?         @default(0)
   billLines      BillItem[]
+  cashBillLines  CashBillItem[]
 }
 
 model Bill {
-  id          Int          @id @default(autoincrement())
-  billNo      Int          @unique
-  date        DateTime
-  customerId  Int
-  customer    Customer     @relation(fields: [customerId], references: [id], onDelete: Restrict)
-  remarks     String       @default("")
-  totalQty    Float        @default(0)
-  totalAmount Float        @default(0)
-  tcsRate     Float        @default(0)
-  tcs         Float        @default(0)
-  grandTotal  Float        @default(0)
-  tallyStatus String       @default("Pending") // Pending | Synced
+  id            Int          @id @default(autoincrement())
+  billNo        Int          @unique
+  date          DateTime
+  customerId    Int
+  customer      Customer     @relation(fields: [customerId], references: [id], onDelete: Restrict)
+  remarks       String       @default("")
+  totalQty      Float        @default(0)
+  totalAmount   Float        @default(0)
+  tcsRate       Float        @default(0)
+  tcs           Float        @default(0)
+  grandTotal    Float        @default(0)
+  tallyStatus   String       @default("Pending") // Pending | Synced
   tallyMasterId String?
-  syncedAt    DateTime?    // set when the Tally connector acknowledges the import
-  damagedQty  Float        @default(0) // 'Damaged Feed' row: stored and shown, but NOT part of totals, stock or Tally
-  damagedRate Float        @default(0)
-  createdAt   DateTime     @default(now())
-  updatedAt   DateTime     @updatedAt
-  items       BillItem[]
-  branches    BillBranch[]
+  syncedAt      DateTime? // set when the Tally connector acknowledges the import
+  damagedQty    Float        @default(0) // 'Damaged Feed' row: stored and shown, but NOT part of totals, stock or Tally
+  damagedRate   Float        @default(0)
+  createdAt     DateTime     @default(now())
+  updatedAt     DateTime     @updatedAt
+  items         BillItem[]
+  branches      BillBranch[]
 }
 
 model BillItem {
-  id         Int       @id @default(autoincrement())
-  billId     Int
-  bill       Bill      @relation(fields: [billId], references: [id], onDelete: Cascade)
-  feedItemId Int?
-  feedItem   FeedItem? @relation(fields: [feedItemId], references: [id], onDelete: SetNull)
-  name       String
-  tallyStockItem String @default("")
-  qty        Float
-  rate       Float
-  amount     Float
+  id             Int       @id @default(autoincrement())
+  billId         Int
+  bill           Bill      @relation(fields: [billId], references: [id], onDelete: Cascade)
+  feedItemId     Int?
+  feedItem       FeedItem? @relation(fields: [feedItemId], references: [id], onDelete: SetNull)
+  name           String
+  tallyStockItem String    @default("")
+  qty            Float
+  rate           Float
+  amount         Float
 }
 
 model BillBranch {
@@ -104,22 +107,22 @@ model BillBranch {
 }
 
 model Receipt {
-  id             Int       @id @default(autoincrement())
-  voucherNum     String    @unique
+  id             Int                 @id @default(autoincrement())
+  voucherNum     String              @unique
   date           DateTime
-  voucherType    String    @default("Bank Receipt") // Bank Receipt | Cash Receipt
+  voucherType    String              @default("Bank Receipt") // Bank Receipt | Cash Receipt
   bankLedger     String
   customerId     Int
-  customer       Customer  @relation(fields: [customerId], references: [id], onDelete: Restrict)
+  customer       Customer            @relation(fields: [customerId], references: [id], onDelete: Restrict)
   amount         Float
-  billReference  String?   // e.g. Bill.billNo -> "Agst Ref"
+  billReference  String? // e.g. Bill.billNo -> "Agst Ref"
   instrumentNo   String?
   instrumentDate DateTime?
   narration      String?
-  tallyStatus    String    @default("Pending")
+  tallyStatus    String              @default("Pending")
   tallyMasterId  String?
   syncedAt       DateTime?
-  createdAt      DateTime  @default(now())
+  createdAt      DateTime            @default(now())
   allocations    ReceiptAllocation[]
 }
 
@@ -136,4 +139,56 @@ model ReceiptAllocation {
 model Setting {
   key   String @id
   value String @default("")
+}
+
+// Cash sales: kept completely apart from credit bills (own bill-number series, never exported to Tally).
+model CashBill {
+  id          Int              @id @default(autoincrement())
+  billNo      Int              @unique
+  date        DateTime
+  customerId  Int
+  customer    Customer         @relation(fields: [customerId], references: [id], onDelete: Restrict)
+  remarks     String           @default("")
+  totalQty    Float            @default(0)
+  totalAmount Float            @default(0)
+  tcsRate     Float            @default(0)
+  tcs         Float            @default(0)
+  grandTotal  Float            @default(0)
+  damagedQty  Float            @default(0)
+  damagedRate Float            @default(0)
+  createdAt   DateTime         @default(now())
+  updatedAt   DateTime         @updatedAt
+  items       CashBillItem[]
+  branches    CashBillBranch[]
+}
+
+model CashBillItem {
+  id         Int       @id @default(autoincrement())
+  billId     Int
+  bill       CashBill  @relation(fields: [billId], references: [id], onDelete: Cascade)
+  feedItemId Int?
+  feedItem   FeedItem? @relation(fields: [feedItemId], references: [id], onDelete: SetNull)
+  name       String
+  qty        Float
+  rate       Float
+  amount     Float
+}
+
+model CashBillBranch {
+  id       Int      @id @default(autoincrement())
+  billId   Int
+  bill     CashBill @relation(fields: [billId], references: [id], onDelete: Cascade)
+  branchId Int?
+  branch   Branch?  @relation(fields: [branchId], references: [id], onDelete: SetNull)
+  code     String
+  name     String
+  place    String   @default("")
+  qty      Float
+}
+
+// Days closed with File > Day Sales Closing: bills of these days cannot be edited or deleted (Tally status actions still work).
+model ClosedDay {
+  id       Int      @id @default(autoincrement())
+  date     DateTime @unique
+  closedAt DateTime @default(now())
 }

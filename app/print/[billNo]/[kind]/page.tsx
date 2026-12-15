@@ -8,19 +8,22 @@ import AutoPrint from '../../AutoPrint';
 export const dynamic = 'force-dynamic';
 
 export default async function PrintPage({ params, searchParams }: {
-  params: Promise<{ billNo: string; kind: string }>; searchParams: Promise<{ auto?: string }>;
+  params: Promise<{ billNo: string; kind: string }>; searchParams: Promise<{ auto?: string; sale?: string }>;
 }) {
   const { billNo, kind } = await params;
-  const { auto } = await searchParams;
-  const b = await db.bill.findUnique({
-    where: { billNo: Number(billNo) }, include: { customer: true, items: { orderBy: { id: 'asc' } }, branches: { orderBy: { id: 'asc' } } },
-  });
+  const { auto, sale } = await searchParams;
+  const cash = sale === 'cash'; // cash bills live in their own table
+  const inc = { customer: true, items: { orderBy: { id: 'asc' as const } }, branches: { orderBy: { id: 'asc' as const } } };
+  const b = cash
+    ? await db.cashBill.findUnique({ where: { billNo: Number(billNo) }, include: inc })
+    : await db.bill.findUnique({ where: { billNo: Number(billNo) }, include: inc });
+  const voucherType = cash ? 'CASH SALES' : COMPANY.voucherType;
   if (!b || (kind !== 'a5' && kind !== 'dot')) notFound();
   const items = b.items.filter(i => i.qty > 0);
   const branches = b.branches.filter(x => x.qty > 0);
 
   if (kind === 'dot') {
-    const pb: PrintBill = { ...b, items, branches };
+    const pb: PrintBill = { ...b, items, branches, voucherType };
     return (
       <div className="dm-page">
         <style>{`
@@ -62,7 +65,7 @@ export default async function PrintPage({ params, searchParams }: {
       <div className="a5">
         <h1>{COMPANY.name}</h1>
         <div className="sub">{COMPANY.address}{COMPANY.gstin && ` · GSTIN: ${COMPANY.gstin}`}{COMPANY.phone && ` · Ph: ${COMPANY.phone}`}</div>
-        <div className="sub" style={{ fontWeight: 700, letterSpacing: 1 }}>{COMPANY.voucherType} INVOICE</div>
+        <div className="sub" style={{ fontWeight: 700, letterSpacing: 1 }}>{voucherType} INVOICE</div>
         <div className="meta"><span><b>Bill No:</b> {b.billNo}</span><span><b>Date:</b> {fmtDate(b.date)}</span></div>
         <div className="party">
           <b>{b.customer.name}</b><br />{[b.customer.address, b.customer.place].filter(Boolean).join(', ')}

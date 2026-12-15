@@ -7,6 +7,7 @@ export type PrintBill = {
   customer: { name: string; address: string; place: string; gstin: string };
   items: { name: string; qty: number; rate: number; amount: number }[];
   branches: { code: string; name: string; place: string; qty: number }[];
+  voucherType?: string; // e.g. CASH SALES (default: the credit sales title)
 };
 
 const W = 80;
@@ -20,7 +21,7 @@ export function dotMatrixText(b: PrintBill): string {
   const L: string[] = [];
   const line = '-'.repeat(W);
   L.push(center(COMPANY.name));
-  L.push(center(COMPANY.voucherType));
+  L.push(center(b.voucherType ?? COMPANY.voucherType));
   L.push(line);
   L.push(pad(`Bill No : ${b.billNo}`, 40) + rpad(`Date : ${fmtDate(b.date)}`, 40));
   L.push(`Customer: ${b.customer.name}`);

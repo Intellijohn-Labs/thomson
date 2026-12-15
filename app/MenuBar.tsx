@@ -6,7 +6,7 @@ import { logout } from './login/actions';
 type Item = { label: string; href?: string; hint?: string; action?: 'print' | 'logout' | 'refresh' | 'backup'; disabled?: boolean; needsClosedDay?: boolean; children?: Item[] } | 'sep';
 
 // Screens that are already built. Any other menu target opens the "not built yet" window instead of failing.
-const BUILT = new Set(['/billing', '/bills', '/receipts', '/admin']);
+const BUILT = new Set(['/billing', '/bills', '/receipts', '/admin', '/cash-sales']);
 const target = (it: { label: string; href?: string }) => {
   const h = it.href ?? '';
   const base = h.split('?')[0];
@@ -101,7 +101,7 @@ export default function MenuBar({ company }: { company: string }) {
     if (it.action === 'backup') { closeAll(); window.location.href = '/api/backup'; return; }
     if (it.action === 'print') {
       closeAll();
-      if (path.startsWith('/billing')) window.dispatchEvent(new Event('thomson:print-window'));
+      if (path.startsWith('/billing') || path.startsWith('/cash-sales')) window.dispatchEvent(new Event('thomson:print-window'));
       else alert('Open a bill on the Credit Sales screen first, then choose this again.');
       return;
     }

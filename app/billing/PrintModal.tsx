@@ -19,7 +19,7 @@ function Invoice({ b, s, layout }: { b: PrintBill; s: PrintSettings; layout: 'wi
     return (
       <div className="text-black">
         <div className="text-center text-[1.15em] font-extrabold leading-tight">{COMPANY.name}</div>
-        <div className="text-center text-[0.85em]">{COMPANY.voucherType}</div>
+        <div className="text-center text-[0.85em]">{b.voucherType ?? COMPANY.voucherType}</div>
         {dash}
         <div className="flex justify-between font-semibold"><span>Bill #{b.billNo}</span><span>{fmtDate(b.date)}</span></div>
         <div className="mt-1 font-bold">{b.customer.name}</div>
@@ -60,7 +60,7 @@ function Invoice({ b, s, layout }: { b: PrintBill; s: PrintSettings; layout: 'wi
           {s.showGstin && COMPANY.gstin && <div className="text-[0.85em]">GSTIN: {COMPANY.gstin}</div>}
         </div>
         <div className="text-right">
-          <div className="text-[0.85em] font-bold tracking-widest">{COMPANY.voucherType}</div>
+          <div className="text-[0.85em] font-bold tracking-widest">{b.voucherType ?? COMPANY.voucherType}</div>
           <div className="text-[1.1em] font-bold">Bill No: {b.billNo}</div>
           <div>Date: {fmtDate(b.date)}</div>
         </div>

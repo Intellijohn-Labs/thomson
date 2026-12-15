@@ -2,7 +2,8 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { num, r2, todayInput } from '../../lib/format';
 import type { BillDTO, BranchDTO, CustomerDTO, FeedDTO } from '../../lib/types';
-import { deleteBill, getBillByNo, getNavBill, getPrintBill, saveBill } from '../actions';
+import * as creditApi from '../actions';
+import * as cashApi from '../cash-actions';
 import PrintModal from './PrintModal';
 import { statusClass, statusLabel } from '../../lib/tallyStatus';
 import type { PrintBill } from '../../lib/dotmatrix';
@@ -25,8 +26,10 @@ const focusNav = (id: string) => {
 
 export default function BillingScreen(props: {
   customers: CustomerDTO[]; branches: BranchDTO[]; feeds: FeedDTO[]; nextBillNo: number; initialBill?: BillDTO | null;
+  cash?: boolean; // Cash Sales: same screen, own tables and bill numbers, never sent to Tally
 }) {
   const { customers, branches, feeds } = props;
+  const A = props.cash ? cashApi : creditApi;
   const freshFeeds = useCallback(
     (): FeedRow[] => feeds.map(f => ({ feedItemId: f.id, name: f.name, qty: '', rate: String(f.rate) })), [feeds]);
 
@@ -130,15 +133,14 @@ export default function BillingScreen(props: {
   }, [customers, branches, feeds]);
 
   const newBill = useCallback(async () => {
-    const { getNextBillNo } = await import('../actions');
-    setBillNo(await getNextBillNo()); setBillId(undefined); setStatus(null); setDate(todayInput());
+    setBillNo(await A.getNextBillNo()); setBillId(undefined); setStatus(null); setDate(todayInput());
     setCustomerId(null); setCustQuery(''); setRows(blankRows()); setFeedRows(freshFeeds());
     setDamQty(''); setDamRate(''); setRemarks(''); setTcsRate('0'); setTcsOverride(null); setTcsPct(null); setMsg(null);
     focusAfter('customer');
-  }, [freshFeeds]);
+  }, [freshFeeds, A]);
 
   const go = async (kind: 'prev' | 'next') => {
-    const b = await getNavBill(kind, billId ? billNo : undefined);
+    const b = await A.getNavBill(kind, billId ? billNo : undefined);
     if (!b) {
       if (kind === 'next') return newBill();
       return setMsg({ type: 'err', text: 'There is no earlier bill.' });
@@ -156,35 +158,37 @@ export default function BillingScreen(props: {
       !confirm(`The branches add up to ${num(branchQty)} bags, but the items add up to ${num(totalQty)} bags.\n\nSave the bill anyway?`)) return null;
     if (status === 'Synced' && !confirm('This bill was already sent to Tally.\n\nIf you save a change, it will be marked "Changed after sending" and will not be sent again unless you choose to.\n\nSave the change?')) return null;
     setBusy(true);
-    const res = await saveBill({
+    const res = await A.saveBill({
       id: billId, billNo, date, customerId, remarks, tcsRate: n(tcsRate), tcs, damagedQty: n(damQty), damagedRate: n(damRate),
       items: feedRows.map(f => ({ feedItemId: f.feedItemId, qty: n(f.qty), rate: n(f.rate) })),
       branches: rows.filter(r => r.branchId).map(r => ({ branchId: r.branchId!, qty: n(r.qty) })),
     });
     setBusy(false);
     if (!res.ok) { setMsg({ type: 'err', text: `The bill could not be saved. ${res.error}` }); return null; }
-    const b = await getBillByNo(res.billNo);
+    const b = await A.getBillByNo(res.billNo);
     if (b) loadBill(b);
     setMsg({ type: 'ok', text: 'Bill saved.' });
     return res.billNo;
-  }, [customerId, totalQty, matched, branchQty, billId, billNo, date, remarks, tcsRate, tcs, feedRows, rows, loadBill, status, damQty, damRate]);
+  }, [customerId, totalQty, matched, branchQty, billId, billNo, date, remarks, tcsRate, tcs, feedRows, rows, loadBill, status, damQty, damRate, A]);
 
   const openPrint = async () => {
     const no = await save();
     if (!no) return;
-    const d = await getPrintBill(no);
+    const d = await A.getPrintBill(no);
     if (d) setPrintData(d);
   };
 
   const printPage = async (kind: 'a5' | 'dot', auto: boolean) => {
     const no = await save();
-    if (no) window.open(`/print/${no}/${kind}${auto ? '?auto=1' : ''}`, '_blank');
+    const q = [auto && 'auto=1', props.cash && 'sale=cash'].filter(Boolean).join('&');
+    if (no) window.open(`/print/${no}/${kind}${q ? '?' + q : ''}`, '_blank');
   };
 
   const remove = async () => {
     if (billId) {
       if (!confirm(`Delete bill ${billNo}?\n\nThis cannot be undone.`)) return;
-      await deleteBill(billId);
+      const r = await A.deleteBill(billId);
+      if (r && r.ok === false) return setMsg({ type: 'err', text: r.error ?? 'Could not delete.' });
       await newBill();
       return setMsg({ type: 'ok', text: 'Bill deleted.' });
     }
@@ -318,8 +322,8 @@ export default function BillingScreen(props: {
 
   return (
     <>
-      <Page title="Credit Sales" actions={actions} status="PRESS 'P' TO PRINT BILL & 'V' TO SHOW BILL. PRESS 'B' / 'N' FOR BACK-NEXT."
-        badge={billId && status ? <span className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${statusClass(status)}`}>{statusLabel(status)}</span> : null}>
+      <Page title={props.cash ? 'Cash Sales' : 'Credit Sales'} actions={actions} status="PRESS 'P' TO PRINT BILL & 'V' TO SHOW BILL. PRESS 'B' / 'N' FOR BACK-NEXT."
+        badge={!props.cash && billId && status ? <span className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${statusClass(status)}`}>{statusLabel(status)}</span> : null}>
         <div className="grid items-start gap-4 lg:grid-cols-2">
           {/* ------------ Left: bill details, branches, remarks ------------ */}
           <div className="space-y-4">

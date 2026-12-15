@@ -4,6 +4,7 @@ import { r2 } from '../lib/format';
 import type { BillDTO, SavePayload } from '../lib/types';
 import { revalidatePath, revalidateTag } from 'next/cache';
 import { MASTERS_TAG } from '../lib/masters';
+import { assertDayOpen } from '../lib/closedDays';
 import { TS } from '../lib/tallyStatus';
 
 const FIRST_BILL_NO = 14738;
@@ -54,6 +55,11 @@ export async function saveBill(p: SavePayload): Promise<{ ok: true; billNo: numb
     const items = p.items.filter(i => i.qty > 0);
     const branches = p.branches.filter(b => b.branchId && b.qty > 0);
     if (!items.length) return { ok: false, error: 'Enter quantity for at least one feed item.' };
+    if (p.id) { // a bill on a closed day cannot be edited (Tally status actions are not affected)
+      const prev = await db.bill.findUnique({ where: { id: p.id }, select: { date: true } });
+      const locked = await assertDayOpen(prev?.date, new Date(p.date + 'T00:00:00.000Z'));
+      if (locked) return { ok: false, error: locked };
+    }
 
     const [feeds, brs] = await Promise.all([
       db.feedItem.findMany({ where: { id: { in: items.map(i => i.feedItemId) } } }),
@@ -105,9 +111,13 @@ export async function saveBill(p: SavePayload): Promise<{ ok: true; billNo: numb
   }
 }
 
-export async function deleteBill(id: number) {
+export async function deleteBill(id: number): Promise<{ ok: boolean; error?: string }> {
+  const prev = await db.bill.findUnique({ where: { id }, select: { date: true } });
+  const locked = await assertDayOpen(prev?.date);
+  if (locked) return { ok: false, error: locked };
   await db.bill.delete({ where: { id } });
   revalidatePath('/bills');
+  return { ok: true };
 }
 
 export async function setTallyStatus(ids: number[], status: 'Pending' | 'Synced') {
