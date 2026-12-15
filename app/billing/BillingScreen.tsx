@@ -406,7 +406,7 @@ export default function BillingScreen(props: {
               <div className="-mx-4 -my-4 overflow-x-auto">
                 <table className="w-full text-sm">
                   <thead><tr>
-                    <th className={`${th} pl-3 text-left sm:pl-4`}>Particulars</th><th className={`${th} w-20 text-right sm:w-28`}>Qty<span className="hidden sm:inline">uantity</span></th>
+                    <th className={`${th} pl-3 text-left sm:pl-4`}>Particulars</th><th className={`${th} w-20 text-right sm:w-28`}><span className="sm:hidden">Qty</span><span className="hidden sm:inline">Quantity</span></th>
                     <th className={`${th} w-20 text-right sm:w-28`}>Rate</th><th className={`${th} w-24 pr-3 text-right sm:w-36 sm:pr-4`}>Amount</th>
                   </tr></thead>
                   <tbody className="divide-y divide-slate-100">
