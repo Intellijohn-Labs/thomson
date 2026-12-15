@@ -117,9 +117,9 @@ export async function setTallyStatus(ids: number[], status: 'Pending' | 'Synced'
 
 /* ---------- Admin CRUD (whitelisted) ---------- */
 const MODELS = {
-  customer: { delegate: () => db.customer, fields: ['name', 'address', 'place', 'gstin', 'phone', 'tallyLedger', 'pin', 'state', 'country'], num: [] as string[], intNull: [] as string[] },
-  branch: { delegate: () => db.branch, fields: ['code', 'name', 'place', 'tallyLedger', 'customerId'], num: [], intNull: ['customerId'] },
-  feed: { delegate: () => db.feedItem, fields: ['name', 'rate', 'bagWeight', 'tallyStockItem', 'sortOrder', 'productCode', 'unit', 'gstRate'], num: ['rate', 'bagWeight', 'sortOrder', 'gstRate'], intNull: [] },
+  customer: { delegate: () => db.customer, fields: ['name', 'address', 'place', 'gstin', 'phone', 'tallyLedger', 'pin', 'state', 'country', 'district', 'tin', 'cstNo', 'kind', 'openingDr', 'advanceCr'], num: [] as string[], intNull: [] as string[], floatNull: ['openingDr', 'advanceCr'] as string[] },
+  branch: { delegate: () => db.branch, fields: ['code', 'name', 'place', 'tallyLedger', 'customerId'], num: [], intNull: ['customerId'], floatNull: [] as string[] },
+  feed: { delegate: () => db.feedItem, fields: ['name', 'rate', 'bagWeight', 'tallyStockItem', 'sortOrder', 'productCode', 'unit', 'gstRate'], num: ['rate', 'bagWeight', 'sortOrder', 'gstRate'], intNull: [], floatNull: [] as string[] },
 } as const;
 export type AdminModel = keyof typeof MODELS;
 
@@ -128,11 +128,13 @@ export async function saveRecord(model: AdminModel, row: Record<string, any>): P
   const data: Record<string, any> = {};
   for (const f of m.fields) {
     let v = row[f];
-    if ((m.num as readonly string[]).includes(f)) v = Number(v) || 0;
+    if ((m.floatNull as readonly string[]).includes(f)) v = v === '' || v == null || !Number.isFinite(Number(v)) ? null : Number(v);
+    else if ((m.num as readonly string[]).includes(f)) v = Number(v) || 0;
     else if ((m.intNull as readonly string[]).includes(f)) v = v === '' || v == null ? null : Number(v);
     else v = String(v ?? '').trim();
     data[f] = v;
   }
+  if (model === 'customer') data.kind = data.kind === 'cash' ? 'cash' : 'credit';
   if (!data.name) return { ok: false, error: 'Name is required.' };
   if (model === 'branch' && !data.code) return { ok: false, error: 'Branch code is required.' };
   try {

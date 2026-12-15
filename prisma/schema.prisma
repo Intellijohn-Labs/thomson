@@ -19,6 +19,12 @@ model Customer {
   pin         String?
   state       String?  @default("32-KERALA")
   country     String?  @default("India")
+  district    String?
+  tin         String?
+  cstNo       String?
+  openingDr   Float?
+  advanceCr   Float?
+  kind        String   @default("credit") // credit | cash (two separate customer lists)
   branches    Branch[]
   bills       Bill[]
   receipts    Receipt[]

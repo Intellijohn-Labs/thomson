@@ -5,6 +5,7 @@ import { deleteRecord, saveRecord, saveTallySettings, type AdminModel } from '..
 import { SETTING_DEFS, missingSettings, type TallySettings } from '../../lib/tallySettingsDefs';
 import type { BranchDTO, CustomerDTO, FeedDTO } from '../../lib/types';
 import { Btn, Card, Field, Page, SelectIn, TextIn, tableWrap, tbl, tdc, thc, useStatus } from '../ui/kit';
+import CustomerMaster from './CustomerMaster';
 
 type Col = { key: string; label: string; type?: 'text' | 'number' | 'customer' };
 type Row = Record<string, any>;
@@ -134,7 +135,7 @@ function TallySettingsForm({ initial }: { initial: TallySettings }) {
   );
 }
 
-export default function AdminClient(p: { initialTab?: 'Customers' | 'Branches' | 'Items' | 'Tally'; settings: TallySettings; customers: CustomerDTO[]; branches: BranchDTO[]; feeds: FeedDTO[] }) {
+export default function AdminClient(p: { initialTab?: 'Customers' | 'CashCustomers' | 'Branches' | 'Items' | 'Tally'; settings: TallySettings; customers: CustomerDTO[]; cashCustomers: CustomerDTO[]; branches: BranchDTO[]; feeds: FeedDTO[] }) {
   const tab = p.initialTab ?? 'Customers';
   if (tab === 'Tally') return <TallySettingsForm initial={p.settings} />;
   if (tab === 'Branches')
@@ -149,9 +150,6 @@ export default function AdminClient(p: { initialTab?: 'Customers' | 'Branches' |
         { key: 'bagWeight', label: 'Bag Weight (kg)', type: 'number' }, { key: 'tallyStockItem', label: 'Tally Stock Item Name' },
         { key: 'productCode', label: 'Product Code' }, { key: 'unit', label: 'Unit' },
         { key: 'gstRate', label: 'GST %', type: 'number' }, { key: 'sortOrder', label: 'Order', type: 'number' }]} />;
-  return <Master title="Customer Master" model="customer" rows={p.customers} customers={p.customers}
-    blank={{ name: '', address: '', place: '', gstin: '', phone: '', tallyLedger: '', pin: '', state: '32-KERALA', country: 'India' }}
-    cols={[{ key: 'name', label: 'Name' }, { key: 'address', label: 'Address' }, { key: 'place', label: 'Place' },
-      { key: 'gstin', label: 'GSTIN' }, { key: 'phone', label: 'Phone' }, { key: 'tallyLedger', label: 'Tally Ledger Name' },
-      { key: 'pin', label: 'PIN' }, { key: 'state', label: 'State (Tally POS)' }, { key: 'country', label: 'Country' }]} />;
+  if (tab === 'CashCustomers') return <CustomerMaster kind="cash" rows={p.cashCustomers} />;
+  return <CustomerMaster kind="credit" rows={p.customers} />;
 }
