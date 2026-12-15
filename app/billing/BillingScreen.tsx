@@ -204,6 +204,11 @@ export default function BillingScreen(props: {
 
   // Tools > Print (other paper sizes) opens the Print window
   const openPrintRef = useRef(openPrint); openPrintRef.current = openPrint;
+  useEffect(() => { // menu / F4 / F5 while this screen is already open -> blank bill
+    const h = () => { newRef.current(); };
+    window.addEventListener('thomson:new-bill', h);
+    return () => window.removeEventListener('thomson:new-bill', h);
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     const h = () => { openPrintRef.current(); };
     window.addEventListener('thomson:print-window', h);

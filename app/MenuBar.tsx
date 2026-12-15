@@ -91,8 +91,15 @@ export default function MenuBar({ company }: { company: string }) {
     closeAll();
     // an unsaved new bill on a sales screen: ask before leaving
     if (document.body.dataset.billDirty === '1' && !confirm('This bill has not been saved.\n\nLeave this page and lose it?')) return;
+    // Credit Sales / Cash Sales chosen while that screen is already open: give a blank bill (the page itself would not change)
+    const base = href.split('?')[0];
+    if ((base === '/billing' || base === '/cash-sales') && base === path && !href.includes('?')) {
+      window.dispatchEvent(new Event('thomson:new-bill'));
+      window.history.replaceState(null, '', base);
+      return;
+    }
     router.push(href);
-  }, [router]);
+  }, [router, path]);
 
   const run = (it: Exclude<Item, 'sep'>) => {
     if (it.disabled || (it.needsClosedDay && !hasClosed)) return;
