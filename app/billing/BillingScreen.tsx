@@ -7,7 +7,7 @@ import * as cashApi from '../cash-actions';
 import PrintModal from './PrintModal';
 import { statusClass, statusLabel } from '../../lib/tallyStatus';
 import type { PrintBill } from '../../lib/dotmatrix';
-import { Btn, Card, Page, Toast, dmy, parseDmy } from '../ui/kit';
+import { Btn, Card, Page, Toast, dmy, parseDmy, useStatus } from '../ui/kit';
 
 type BranchRow = { key: number; branchId: number | null; query: string; qty: string };
 type FeedRow = { feedItemId: number; name: string; qty: string; rate: string };
@@ -30,6 +30,8 @@ export default function BillingScreen(props: {
 }) {
   const { customers, branches, feeds } = props;
   const A = props.cash ? cashApi : creditApi;
+  const st = useStatus(); // Yes (Y) / No (N) questions in the black status bar
+  const ask = st.ask;
   const freshFeeds = useCallback(
     (): FeedRow[] => feeds.map(f => ({ feedItemId: f.id, name: f.name, qty: '', rate: String(f.rate) })), [feeds]);
 
@@ -169,7 +171,7 @@ export default function BillingScreen(props: {
     if (b) loadBill(b);
     setMsg({ type: 'ok', text: 'Bill saved.' });
     return res.billNo;
-  }, [customerId, totalQty, matched, branchQty, billId, billNo, date, remarks, tcsRate, tcs, feedRows, rows, loadBill, status, damQty, damRate, A]);
+  }, [customerId, totalQty, matched, branchQty, billId, billNo, date, remarks, tcsRate, tcs, feedRows, rows, loadBill, status, damQty, damRate, A, ask]);
 
   const openPrint = async () => {
     const no = await save();
@@ -186,13 +188,13 @@ export default function BillingScreen(props: {
 
   const remove = async () => {
     if (billId) {
-      if (!confirm(`Delete bill ${billNo}?\n\nThis cannot be undone.`)) return;
+      if (!(await ask(`Delete bill ${billNo}? This cannot be undone.`))) return;
       const r = await A.deleteBill(billId);
       if (r && r.ok === false) return setMsg({ type: 'err', text: r.error ?? 'Could not delete.' });
       await newBill();
       return setMsg({ type: 'ok', text: 'Bill deleted.' });
     }
-    if (confirm('Clear everything on this bill?')) newBill();
+    if (await ask('Clear everything on this bill?')) newBill();
   };
 
   // tell the menu when there is an unsaved new bill, so F3/F4/menu clicks can ask before leaving
@@ -480,6 +482,7 @@ export default function BillingScreen(props: {
             <div className="sticky bottom-0 border-t border-slate-100 bg-slate-50 px-3 py-1.5 text-xs text-slate-500">Enter = select · Tab = skip this row · Press F3 For Master Creation</div>
           </div>
         )}
+        {st.bar}
         {msg && <Toast type={msg.type}>{msg.text}</Toast>}
       </Page>
       {printData && <PrintModal bill={printData} onClose={() => setPrintData(null)} />}
