@@ -2,6 +2,7 @@
 import { usePathname, useRouter } from 'next/navigation';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { logout } from './login/actions';
+import { useStatus } from './ui/kit';
 
 type Item = { label: string; href?: string; hint?: string; action?: 'print' | 'logout' | 'refresh' | 'backup'; disabled?: boolean; needsClosedDay?: boolean; children?: Item[] } | 'sep';
 
@@ -108,12 +109,14 @@ export default function MenuBar({ company }: { company: string }) {
     items[(i + (e.key === 'ArrowDown' ? 1 : -1) + items.length) % items.length].focus();
   };
 
+  const st = useStatus(); // Yes (Y) / No (N) question in the black status bar
+  const ask = st.ask;
   const closeAll = () => { setOpen(null); setSub(null); setDrawer(false); };
 
-  const go = useCallback((href: string) => {
+  const go = useCallback(async (href: string) => {
     closeAll();
     // an unsaved new bill on a sales screen: ask before leaving
-    if (document.body.dataset.billDirty === '1' && !confirm('This bill has not been saved.\n\nLeave this page and lose it?')) return;
+    if (document.body.dataset.billDirty === '1' && !(await ask('This bill has not been saved. Leave this page and lose it?'))) return;
     // Credit Sales / Cash Sales chosen while that screen is already open: give a blank bill (the page itself would not change)
     const base = href.split('?')[0];
     if ((base === '/billing' || base === '/cash-sales') && base === path && !href.includes('?')) {
@@ -122,7 +125,7 @@ export default function MenuBar({ company }: { company: string }) {
       return;
     }
     router.push(href);
-  }, [router, path]);
+  }, [router, path, ask]);
 
   const run = (it: Exclude<Item, 'sep'>) => {
     if (it.disabled || (it.needsClosedDay && !hasClosed)) return;
@@ -258,6 +261,7 @@ export default function MenuBar({ company }: { company: string }) {
           </div>
         </div>
       )}
+      {st.bar}
     </header>
   );
 }
