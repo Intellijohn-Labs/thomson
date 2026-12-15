@@ -156,6 +156,7 @@ export default function BillingScreen(props: {
   const save = useCallback(async (): Promise<number | null> => {
     if (!customerId) { setMsg({ type: 'err', text: 'Please select a customer.' }); focusNav('customer'); return null; }
     if (totalQty <= 0) { setMsg({ type: 'err', text: 'Please enter the number of bags for at least one item.' }); focusNav('f-0-qty'); return null; }
+    if (!rows.some(r => r.branchId) && !(await ask('No branch entered. Save anyway?'))) return null; // asks, never blocks
     if (!matched && branchQty !== 0 &&
       !confirm(`The branches add up to ${num(branchQty)} bags, but the items add up to ${num(totalQty)} bags.\n\nSave the bill anyway?`)) return null;
     if (status === 'Synced' && !confirm('This bill was already sent to Tally.\n\nIf you save a change, it will be marked "Changed after sending" and will not be sent again unless you choose to.\n\nSave the change?')) return null;
