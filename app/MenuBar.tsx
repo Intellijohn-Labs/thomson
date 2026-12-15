@@ -81,9 +81,32 @@ export default function MenuBar({ company }: { company: string }) {
   const path = usePathname();
   const [open, setOpen] = useState<string | null>(null);
   const [sub, setSub] = useState<string | null>(null);
+  const [focusMenu, setFocusMenu] = useState<string | null>(null); // open a menu from the keyboard and focus its first item
+  const [focusSub, setFocusSub] = useState<string | null>(null); // open a submenu from the keyboard and focus its first item
   const [drawer, setDrawer] = useState(false);
   const [hasClosed, setHasClosed] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!focusMenu || open !== focusMenu) return;
+    document.querySelector<HTMLElement>(`[data-menu="${focusMenu}"] > button:not(:disabled), [data-menu="${focusMenu}"] > div > button:not(:disabled)`)?.focus();
+    setFocusMenu(null);
+  }, [focusMenu, open]);
+  useEffect(() => {
+    if (!focusSub) return;
+    document.querySelector<HTMLElement>(`[data-sub-menu="${focusSub}"] > button:not(:disabled)`)?.focus();
+    setFocusSub(null);
+  }, [focusSub, sub]);
+
+  // Up / Down move between the items of an open menu; Right opens a submenu, Left closes it
+  const moveFocus = (e: React.KeyboardEvent<HTMLElement>, sel: string) => {
+    if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;
+    const items = Array.from(e.currentTarget.querySelectorAll<HTMLElement>(sel));
+    const i = items.indexOf(document.activeElement as HTMLElement);
+    if (!items.length) return;
+    e.preventDefault(); e.stopPropagation();
+    items[(i + (e.key === 'ArrowDown' ? 1 : -1) + items.length) % items.length].focus();
+  };
 
   const closeAll = () => { setOpen(null); setSub(null); setDrawer(false); };
 
@@ -155,12 +178,18 @@ export default function MenuBar({ company }: { company: string }) {
     if (it.children) {
       return (
         <div key={it.label} className="relative" onMouseEnter={() => setSub(it.label)}>
-          <button className={`flex w-full items-center justify-between gap-6 px-3 py-2 text-left text-sm ${sub === it.label ? 'bg-brand-50 text-brand' : 'text-slate-700 hover:bg-brand-50 hover:text-brand'}`}
-            onClick={() => setSub(s => (s === it.label ? null : it.label))}>
+          <button data-sub-parent={it.label} aria-haspopup="menu" aria-expanded={sub === it.label}
+            className={`flex w-full items-center justify-between gap-6 px-3 py-2 text-left text-sm ${sub === it.label ? 'bg-brand-50 text-brand' : 'text-slate-700 hover:bg-brand-50 hover:text-brand'}`}
+            onClick={() => { setSub(it.label); setFocusSub(it.label); }}
+            onKeyDown={e => { if (e.key === 'ArrowRight' || e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.stopPropagation(); setSub(it.label); setFocusSub(it.label); } }}>
             <span>{it.label}</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="h-3.5 w-3.5"><polyline points="9 18 15 12 9 6" /></svg>
           </button>
           {sub === it.label && (
-            <div className="absolute left-full top-0 z-50 ml-0.5 min-w-[200px] rounded-lg border border-slate-200 bg-white py-1 shadow-lg">
+            <div data-sub-menu={it.label} className="absolute left-full top-0 z-50 ml-0.5 min-w-[200px] rounded-lg border border-slate-200 bg-white py-1 shadow-lg"
+              onKeyDown={e => {
+                if (e.key === 'ArrowLeft') { e.preventDefault(); e.stopPropagation(); setSub(null); document.querySelector<HTMLElement>(`[data-sub-parent="${it.label}"]`)?.focus(); }
+                else moveFocus(e, ':scope > button:not(:disabled)');
+              }}>
               {renderItems(it.children, menu)}
             </div>
           )}
@@ -191,12 +220,21 @@ export default function MenuBar({ company }: { company: string }) {
               <button
                 className={`flex h-9 items-center gap-1 rounded-md px-3 text-sm font-medium transition-colors ${open === m.label ? 'bg-brand-50 text-brand' : 'text-slate-700 hover:bg-slate-100'}`}
                 onClick={() => { setSub(null); setOpen(o => (o === m.label ? null : m.label)); }}
+                onKeyDown={e => {
+                  const i = MENUS.findIndex(x => x.label === m.label);
+                  if (e.key === 'ArrowDown') { e.preventDefault(); setSub(null); setOpen(m.label); setFocusMenu(m.label); }
+                  else if ((e.key === 'ArrowRight' || e.key === 'ArrowLeft') && open) {
+                    e.preventDefault(); const nx = MENUS[(i + (e.key === 'ArrowRight' ? 1 : -1) + MENUS.length) % MENUS.length].label;
+                    setSub(null); setOpen(nx); document.querySelector<HTMLElement>(`header nav [data-top="${nx}"]`)?.focus();
+                  }
+                }} data-top={m.label}
                 onMouseEnter={() => { if (open) { setSub(null); setOpen(m.label); } }}>
                 {m.label}
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="h-3.5 w-3.5 opacity-60"><polyline points="6 9 12 15 18 9" /></svg>
               </button>
               {open === m.label && (
-                <div className="absolute left-0 top-full z-50 mt-1 min-w-[250px] rounded-lg border border-slate-200 bg-white py-1 shadow-lg">
+                <div data-menu={m.label} className="absolute left-0 top-full z-50 mt-1 min-w-[250px] rounded-lg border border-slate-200 bg-white py-1 shadow-lg"
+                  onKeyDown={e => moveFocus(e, ':scope > button:not(:disabled), :scope > div > button:not(:disabled)')}>
                   {renderItems(m.items, m.label)}
                 </div>
               )}
