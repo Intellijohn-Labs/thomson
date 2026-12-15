@@ -5,6 +5,7 @@ import type { BillDTO, SavePayload } from '../lib/types';
 import { revalidatePath, revalidateTag } from 'next/cache';
 import { MASTERS_TAG } from '../lib/masters';
 import { assertDayOpen } from '../lib/closedDays';
+import { getCompany } from '../lib/agency';
 import { TS } from '../lib/tallyStatus';
 
 const FIRST_BILL_NO = 14738;
@@ -177,7 +178,7 @@ export async function getPrintBill(billNo: number) {
   if (!b) return null;
   return {
     billNo: b.billNo, date: b.date.toISOString().slice(0, 10), remarks: b.remarks,
-    totalQty: b.totalQty, totalAmount: b.totalAmount, tcs: b.tcs, tcsRate: b.tcsRate, grandTotal: b.grandTotal,
+    totalQty: b.totalQty, totalAmount: b.totalAmount, tcs: b.tcs, tcsRate: b.tcsRate, grandTotal: b.grandTotal, company: await getCompany(),
     customer: { name: b.customer.name, address: b.customer.address, place: b.customer.place, gstin: b.customer.gstin },
     items: b.items.filter(i => i.qty > 0).map(i => ({ name: i.name, qty: i.qty, rate: i.rate, amount: i.amount })),
     branches: b.branches.filter(x => x.qty > 0).map(x => ({ code: x.code, name: x.name, place: x.place, qty: x.qty })),

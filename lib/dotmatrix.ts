@@ -8,6 +8,7 @@ export type PrintBill = {
   items: { name: string; qty: number; rate: number; amount: number }[];
   branches: { code: string; name: string; place: string; qty: number }[];
   voucherType?: string; // e.g. CASH SALES (default: the credit sales title)
+  company?: { name: string; short: string; address: string; gstin: string; phone: string }; // agency details (default: lib/company.ts)
 };
 
 const W = 80;
@@ -20,7 +21,8 @@ const f2 = (n: number) => n.toFixed(2);
 export function dotMatrixText(b: PrintBill): string {
   const L: string[] = [];
   const line = '-'.repeat(W);
-  L.push(center(COMPANY.name));
+  const co = b.company ?? COMPANY;
+  L.push(center(co.name));
   L.push(center(b.voucherType ?? COMPANY.voucherType));
   L.push(line);
   L.push(pad(`Bill No : ${b.billNo}`, 40) + rpad(`Date : ${fmtDate(b.date)}`, 40));
@@ -44,7 +46,7 @@ export function dotMatrixText(b: PrintBill): string {
   L.push(amountInWords(b.grandTotal));
   if (b.remarks) L.push(`Remarks: ${b.remarks}`);
   L.push('');
-  L.push(rpad('For ' + COMPANY.short, W));
+  L.push(rpad('For ' + co.short, W));
   L.push('', '');
   return L.join('\n');
 }

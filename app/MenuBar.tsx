@@ -6,7 +6,7 @@ import { logout } from './login/actions';
 type Item = { label: string; href?: string; hint?: string; action?: 'print' | 'logout' | 'refresh' | 'backup'; disabled?: boolean; needsClosedDay?: boolean; children?: Item[] } | 'sep';
 
 // Screens that are already built. Any other menu target opens the "not built yet" window instead of failing.
-const BUILT = new Set(['/billing', '/bills', '/receipts', '/admin', '/cash-sales', '/purchase']);
+const BUILT = new Set(['/billing', '/bills', '/receipts', '/admin', '/cash-sales', '/purchase', '/agency', '/day']);
 const target = (it: { label: string; href?: string }) => {
   const h = it.href ?? '';
   const base = h.split('?')[0];

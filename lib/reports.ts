@@ -43,8 +43,9 @@ const billWhere = (p: Params) => {
   return gte != null || lte != null ? { billNo: { ...(gte != null ? { gte } : {}), ...(lte != null ? { lte } : {}) } } : {};
 };
 const dateWhere = (p: Params) => {
-  const gte = iso(p.from), lte = iso(p.to);
-  return gte || lte ? { date: { ...(gte ? { gte } : {}), ...(lte ? { lte } : {}) } } : {};
+  const gte = iso(p.from), to = iso(p.to);
+  const lt = to ? new Date(to.getTime() + 86400000) : undefined; // up to the end of the 'to' day (bill dates may carry a time)
+  return gte || lt ? { date: { ...(gte ? { gte } : {}), ...(lt ? { lt } : {}) } } : {};
 };
 const rangeText = (p: Params, mode: 'bills' | 'dates') =>
   mode === 'bills' ? `Bill no. ${p.from || 'first'} to ${p.to || 'last'}` : `Date ${p.from ? dmy(iso(p.from)!) : 'first'} to ${p.to ? dmy(iso(p.to)!) : 'last'}`;

@@ -13,12 +13,13 @@ function Invoice({ b, s, layout }: { b: PrintBill; s: PrintSettings; layout: 'wi
   const items = b.items.filter(i => i.qty > 0);
   const branches = b.branches.filter(x => x.qty > 0);
   const addr = [b.customer.address, b.customer.place].filter(Boolean).join(', ');
+  const co = b.company ?? COMPANY;
 
   if (layout === 'thermal') {
     const dash = <div className="my-1.5 border-t border-dashed border-black" />;
     return (
       <div className="text-black">
-        <div className="text-center text-[1.15em] font-extrabold leading-tight">{COMPANY.name}</div>
+        <div className="text-center text-[1.15em] font-extrabold leading-tight">{co.name}</div>
         <div className="text-center text-[0.85em]">{b.voucherType ?? COMPANY.voucherType}</div>
         {dash}
         <div className="flex justify-between font-semibold"><span>Bill #{b.billNo}</span><span>{fmtDate(b.date)}</span></div>
@@ -55,9 +56,9 @@ function Invoice({ b, s, layout }: { b: PrintBill; s: PrintSettings; layout: 'wi
     <div className={`text-black ${dot ? 'font-mono' : ''}`}>
       <div className="flex items-start justify-between gap-6 border-b-2 border-black pb-2">
         <div>
-          <div className="text-[1.35em] font-extrabold leading-tight">{COMPANY.name}</div>
-          <div className="text-[0.85em]">{COMPANY.address}</div>
-          {s.showGstin && COMPANY.gstin && <div className="text-[0.85em]">GSTIN: {COMPANY.gstin}</div>}
+          <div className="text-[1.35em] font-extrabold leading-tight">{co.name}</div>
+          <div className="text-[0.85em]">{co.address}</div>
+          {s.showGstin && co.gstin && <div className="text-[0.85em]">GSTIN: {co.gstin}</div>}
         </div>
         <div className="text-right">
           <div className="text-[0.85em] font-bold tracking-widest">{b.voucherType ?? COMPANY.voucherType}</div>
@@ -104,7 +105,7 @@ function Invoice({ b, s, layout }: { b: PrintBill; s: PrintSettings; layout: 'wi
       {s.showSignature && (
         <div className="mt-10 flex justify-between text-[0.85em]">
           <span className="border-t border-black px-6 pt-0.5">Receiver&apos;s Signature</span>
-          <span className="border-t border-black px-6 pt-0.5">For {COMPANY.short}</span>
+          <span className="border-t border-black px-6 pt-0.5">For {co.short}</span>
         </div>
       )}
     </div>

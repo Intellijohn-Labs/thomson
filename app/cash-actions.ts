@@ -6,6 +6,7 @@ import { r2 } from '../lib/format';
 import type { BillDTO, SavePayload } from '../lib/types';
 import { revalidatePath } from 'next/cache';
 import { assertDayOpen } from '../lib/closedDays';
+import { getCompany } from '../lib/agency';
 
 const FIRST_CASH_BILL_NO = 1;
 
@@ -107,7 +108,7 @@ export async function getPrintBill(billNo: number) {
   const b = await db.cashBill.findUnique({ where: { billNo }, include: { customer: true, items: { orderBy: { id: 'asc' } }, branches: { orderBy: { id: 'asc' } } } });
   if (!b) return null;
   return {
-    billNo: b.billNo, date: b.date.toISOString().slice(0, 10), remarks: b.remarks, voucherType: 'CASH SALES',
+    billNo: b.billNo, date: b.date.toISOString().slice(0, 10), remarks: b.remarks, voucherType: 'CASH SALES', company: await getCompany(),
     totalQty: b.totalQty, totalAmount: b.totalAmount, tcs: b.tcs, tcsRate: b.tcsRate, grandTotal: b.grandTotal,
     customer: { name: b.customer.name, address: b.customer.address, place: b.customer.place, gstin: b.customer.gstin },
     items: b.items.filter(i => i.qty > 0).map(i => ({ name: i.name, qty: i.qty, rate: i.rate, amount: i.amount })),

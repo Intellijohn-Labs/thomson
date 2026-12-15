@@ -1,6 +1,7 @@
 import { notFound } from 'next/navigation';
 import { db } from '../../../../lib/db';
 import { COMPANY } from '../../../../lib/company';
+import { getCompany } from '../../../../lib/agency';
 import { amountInWords, fmtDate, money, num } from '../../../../lib/format';
 import { dotMatrixText, type PrintBill } from '../../../../lib/dotmatrix';
 import AutoPrint from '../../AutoPrint';
@@ -18,12 +19,13 @@ export default async function PrintPage({ params, searchParams }: {
     ? await db.cashBill.findUnique({ where: { billNo: Number(billNo) }, include: inc })
     : await db.bill.findUnique({ where: { billNo: Number(billNo) }, include: inc });
   const voucherType = cash ? 'CASH SALES' : COMPANY.voucherType;
+  const co = await getCompany();
   if (!b || (kind !== 'a5' && kind !== 'dot')) notFound();
   const items = b.items.filter(i => i.qty > 0);
   const branches = b.branches.filter(x => x.qty > 0);
 
   if (kind === 'dot') {
-    const pb: PrintBill = { ...b, items, branches, voucherType };
+    const pb: PrintBill = { ...b, items, branches, voucherType, company: co };
     return (
       <div className="dm-page">
         <style>{`
@@ -63,8 +65,8 @@ export default async function PrintPage({ params, searchParams }: {
         <span className="text-xs text-slate-600">A5 invoice preview — use browser print (Ctrl+P), paper size A5.</span>
       </div>
       <div className="a5">
-        <h1>{COMPANY.name}</h1>
-        <div className="sub">{COMPANY.address}{COMPANY.gstin && ` · GSTIN: ${COMPANY.gstin}`}{COMPANY.phone && ` · Ph: ${COMPANY.phone}`}</div>
+        <h1>{co.name}</h1>
+        <div className="sub">{co.address}{co.gstin && ` · GSTIN: ${co.gstin}`}{co.phone && ` · Ph: ${co.phone}`}</div>
         <div className="sub" style={{ fontWeight: 700, letterSpacing: 1 }}>{voucherType} INVOICE</div>
         <div className="meta"><span><b>Bill No:</b> {b.billNo}</span><span><b>Date:</b> {fmtDate(b.date)}</span></div>
         <div className="party">
@@ -90,7 +92,7 @@ export default async function PrintPage({ params, searchParams }: {
           </table>
         )}
         {b.remarks && <div style={{ marginTop: 6 }}><b>Remarks:</b> {b.remarks}</div>}
-        <div className="sign"><span>Receiver&apos;s Signature</span><span>For {COMPANY.short}</span></div>
+        <div className="sign"><span>Receiver&apos;s Signature</span><span>For {co.short}</span></div>
       </div>
       <AutoPrint auto={auto === '1'} />
     </div>
