@@ -1,0 +1,105 @@
+'use server';
+// Purchases (stock in). They are NOT part of Tally and do not touch any bill or Sales JSON.
+import { db } from '../lib/db';
+import { r2 } from '../lib/format';
+import { PRODUCTS, openingKey, productOf, type Product } from '../lib/stock';
+import { revalidatePath } from 'next/cache';
+
+export type PurchaseDTO = {
+  id: number; srNo: number; invoiceNo: string; date: string; supplierId: number | null; name: string; place: string; gstin: string; remarks: string;
+  items: { product: string; qty: number; rate: number }[];
+};
+export type SupplierDTO = { id: number; name: string; place: string; gstin: string };
+
+const toDTO = (p: any): PurchaseDTO => ({
+  id: p.id, srNo: p.srNo, invoiceNo: p.invoiceNo, date: p.date.toISOString().slice(0, 10), supplierId: p.supplierId, name: p.name, place: p.place, gstin: p.gstin,
+  remarks: p.remarks, items: p.items.map((i: any) => ({ product: i.product, qty: i.qty, rate: i.rate })),
+});
+
+export async function getNextSrNo(): Promise<number> {
+  const m = await db.purchase.aggregate({ _max: { srNo: true } });
+  return (m._max.srNo ?? 0) + 1;
+}
+
+/**
+ * Current stock per product group = opening stock + all purchased bags - all sold bags (credit and cash bills, every date).
+ * Sold bags are the bill item quantities whose item name starts with the group name (Pre Starter / Starter / Finisher, any bag size).
+ * "Damaged Feed" is not counted.
+ */
+export async function getStock(): Promise<Record<Product, number>> {
+  const [open, bought, sold, soldCash] = await Promise.all([
+    db.setting.findMany({ where: { key: { in: PRODUCTS.map(openingKey) } } }),
+    db.purchaseItem.groupBy({ by: ['product'], _sum: { qty: true } }),
+    db.billItem.groupBy({ by: ['name'], _sum: { qty: true } }),
+    db.cashBillItem.groupBy({ by: ['name'], _sum: { qty: true } }),
+  ]);
+  const out = { 'Pre Starter': 0, Starter: 0, Finisher: 0 } as Record<Product, number>;
+  for (const o of open) { const p = PRODUCTS.find(x => openingKey(x) === o.key); if (p) out[p] += Number(o.value) || 0; }
+  for (const b of bought) { const p = productOf(b.product); if (p) out[p] += b._sum.qty ?? 0; }
+  for (const s of [...sold, ...soldCash]) { const p = productOf(s.name); if (p) out[p] -= s._sum.qty ?? 0; }
+  return out;
+}
+
+export async function getOpeningStock(): Promise<Record<Product, number>> {
+  const rows = await db.setting.findMany({ where: { key: { in: PRODUCTS.map(openingKey) } } });
+  const out = { 'Pre Starter': 0, Starter: 0, Finisher: 0 } as Record<Product, number>;
+  for (const p of PRODUCTS) out[p] = Number(rows.find(r => r.key === openingKey(p))?.value) || 0;
+  return out;
+}
+
+export async function saveOpeningStock(v: Record<string, string>): Promise<{ ok: boolean; error?: string }> {
+  try {
+    for (const p of PRODUCTS) {
+      const value = String(Number(v[p]) || 0);
+      await db.setting.upsert({ where: { key: openingKey(p) }, update: { value }, create: { key: openingKey(p), value } });
+    }
+    return { ok: true };
+  } catch (e: any) { return { ok: false, error: e?.message ?? 'Failed' }; }
+}
+
+export async function getPurchaseBySr(srNo: number): Promise<PurchaseDTO | null> {
+  const p = await db.purchase.findUnique({ where: { srNo }, include: { items: { orderBy: { id: 'asc' } } } });
+  return p ? toDTO(p) : null;
+}
+
+export async function getNavPurchase(kind: 'prev' | 'next', current?: number): Promise<PurchaseDTO | null> {
+  const where = kind === 'prev' ? (current ? { srNo: { lt: current } } : {}) : current ? { srNo: { gt: current } } : null;
+  if (where === null) return null;
+  const p = await db.purchase.findFirst({ where, orderBy: { srNo: kind === 'prev' ? 'desc' : 'asc' }, include: { items: { orderBy: { id: 'asc' } } } });
+  return p ? toDTO(p) : null;
+}
+
+export async function savePurchase(p: Omit<PurchaseDTO, 'id' | 'srNo'> & { id?: number }): Promise<{ ok: true; srNo: number } | { ok: false; error: string }> {
+  try {
+    if (!p.name.trim()) return { ok: false, error: 'Select or enter the supplier name.' };
+    const items = p.items.filter(i => i.qty > 0 && (PRODUCTS as readonly string[]).includes(i.product))
+      .map(i => ({ product: i.product, qty: i.qty, rate: i.rate, amount: r2(i.qty * i.rate) }));
+    if (!items.length) return { ok: false, error: 'Enter a quantity for at least one product.' };
+    const data = { invoiceNo: p.invoiceNo.trim(), date: new Date(p.date + 'T00:00:00.000Z'), supplierId: p.supplierId, name: p.name.trim(), place: p.place, gstin: p.gstin, remarks: p.remarks };
+    const srNo = await db.$transaction(async tx => {
+      if (p.id) {
+        await tx.purchaseItem.deleteMany({ where: { purchaseId: p.id } });
+        return (await tx.purchase.update({ where: { id: p.id }, data: { ...data, items: { create: items } } })).srNo;
+      }
+      const m = await tx.purchase.aggregate({ _max: { srNo: true } });
+      return (await tx.purchase.create({ data: { ...data, srNo: (m._max.srNo ?? 0) + 1, items: { create: items } } })).srNo;
+    });
+    revalidatePath('/purchase');
+    return { ok: true, srNo };
+  } catch (e: any) { return { ok: false, error: e?.message ?? 'Save failed' }; }
+}
+
+export async function deletePurchase(id: number): Promise<{ ok: boolean; error?: string }> {
+  try { await db.purchase.delete({ where: { id } }); revalidatePath('/purchase'); return { ok: true }; }
+  catch (e: any) { return { ok: false, error: e?.message ?? 'Failed' }; }
+}
+
+export async function addSupplier(s: { name: string; place: string; gstin: string }): Promise<{ ok: true; supplier: SupplierDTO } | { ok: false; error: string }> {
+  const name = s.name.trim();
+  if (!name) return { ok: false, error: 'Name is required.' };
+  try {
+    const r = await db.supplier.create({ data: { name, place: s.place.trim(), gstin: s.gstin.trim() } });
+    revalidatePath('/purchase');
+    return { ok: true, supplier: { id: r.id, name: r.name, place: r.place, gstin: r.gstin } };
+  } catch (e: any) { return { ok: false, error: e?.message ?? 'Failed' }; }
+}

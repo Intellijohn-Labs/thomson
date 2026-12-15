@@ -192,3 +192,37 @@ model ClosedDay {
   date     DateTime @unique
   closedAt DateTime @default(now())
 }
+
+// Purchases (stock coming in). Never sent to Tally. Product = "Pre Starter" | "Starter" | "Finisher" (all bag sizes together).
+model Supplier {
+  id        Int        @id @default(autoincrement())
+  name      String
+  place     String     @default("")
+  gstin     String     @default("")
+  purchases Purchase[]
+}
+
+model Purchase {
+  id         Int            @id @default(autoincrement())
+  srNo       Int            @unique
+  invoiceNo  String         @default("")
+  date       DateTime
+  supplierId Int?
+  supplier   Supplier?      @relation(fields: [supplierId], references: [id], onDelete: SetNull)
+  name       String
+  place      String         @default("")
+  gstin      String         @default("")
+  remarks    String         @default("")
+  createdAt  DateTime       @default(now())
+  items      PurchaseItem[]
+}
+
+model PurchaseItem {
+  id         Int      @id @default(autoincrement())
+  purchaseId Int
+  purchase   Purchase @relation(fields: [purchaseId], references: [id], onDelete: Cascade)
+  product    String
+  qty        Float
+  rate       Float
+  amount     Float
+}

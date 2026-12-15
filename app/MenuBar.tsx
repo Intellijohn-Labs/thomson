@@ -6,7 +6,7 @@ import { logout } from './login/actions';
 type Item = { label: string; href?: string; hint?: string; action?: 'print' | 'logout' | 'refresh' | 'backup'; disabled?: boolean; needsClosedDay?: boolean; children?: Item[] } | 'sep';
 
 // Screens that are already built. Any other menu target opens the "not built yet" window instead of failing.
-const BUILT = new Set(['/billing', '/bills', '/receipts', '/admin', '/cash-sales']);
+const BUILT = new Set(['/billing', '/bills', '/receipts', '/admin', '/cash-sales', '/purchase']);
 const target = (it: { label: string; href?: string }) => {
   const h = it.href ?? '';
   const base = h.split('?')[0];
@@ -126,6 +126,7 @@ export default function MenuBar({ company }: { company: string }) {
       if (e.key === 'Escape') closeAll();
       const mapped = FKEYS[e.key];
       const isF = /^F(2|3|4|5|6|7|8|9|11|12)$/.test(e.key);
+      if (e.key === 'F3' && document.body.dataset.f3Local === '1') return; // a screen (Purchase) uses F3 itself
       if (!isF || e.ctrlKey || e.metaKey || e.shiftKey) return; // Ctrl+F5 etc. keep their browser meaning
       if (e.altKey && e.key !== 'F11' && e.key !== 'F12') return; // Alt+F4 belongs to the system
       e.preventDefault(); // stop the browser's own function-key action where it allows that
