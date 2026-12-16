@@ -18,7 +18,7 @@ Open the site, type your login name and password, press Enter. Press **Logout** 
 | Esc | Go back out of a box / close a list |
 
 Some browsers keep F11 (full screen) and F12 (developer tools). Then use **Alt+F11** and **Alt+F12**, or the menu: Report > Customer wise Report / Sales Summary.
-Other menu items: File (Backup, Go-live Check, Import, Day Sales Closing/Opening, Change Login), Entry Forms (Purchase, Receipts, Masters), Report, Tools (Send to Tally, Tally Settings), **Rates** (daily rates and bag weights).
+Other menu items: File (Backup, Go-live Check, Import, Day Sales Closing/Opening, Manage Users, Change My Password), Entry Forms (Purchase, Receipts, Masters), Report, Tools (Send to Tally, Tally Settings), **Rates** (daily rates and bag weights).
 
 ## Making a bill (Credit Sales, F4)
 1. Type the customer name, press Enter to pick. 2. Type the branch code or name, Enter, then the bags, Enter. Add more branches the same way. 3. Remarks, Enter. 4. For each feed item type the bags and press Enter (the rate shows; press Enter again to accept or type another rate). Damaged Feed is stored but not in the total. 5. TCS if needed, Enter. 6. **Ctrl+S** or the green Save button.

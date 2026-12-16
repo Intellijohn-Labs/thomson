@@ -20,7 +20,7 @@
 ## If the site shows an error
 | What you see | What to do |
 |---|---|
-| Login page keeps saying wrong password | Wait 15 minutes after many wrong tries, then try again. Forgot it? A developer can reset it: delete the two rows `auth.user` and `auth.passHash` in the `Setting` table; the first-run login comes back and you must choose a new password. |
+| Login page keeps saying wrong password | Wait 15 minutes after many wrong tries, then try again. Forgot it? Another signed-in user can remove the account and add it again (File > Manage Users). If nobody can sign in, a developer deletes the `auth.users` row (and `auth.user`/`auth.passHash` if present) in the `Setting` table; then Create Account with the code `THOMSON-ADMIN` works again for one new account. |
 | "Application error" / white page | Refresh once. If it stays: Vercel > project > **Logs**, look for the red line, send it to the developer. Roll back the deploy if it began after an update. |
 | Bills do not save, "could not be saved" | Read the message in the status bar. Closed day: File > Day Sales Opening. Wrong number: Go-live Check. Database down: see below. |
 | Everything is very slow or "database" errors | Supabase dashboard: is the project paused or over its limits? Check Settings > Database connection pooler is ON and the URL ends with `pgbouncer=true&connection_limit=1`. |

@@ -4,17 +4,21 @@ import { getCompany } from '../lib/agency';
 import { cookies } from 'next/headers';
 import { AUTH_COOKIE } from '../lib/auth';
 import MenuBar from './MenuBar';
-import { usingDefaultLogin } from '../lib/password';
+import { redirect } from 'next/navigation';
+import { cachedUserNames, sessionUser } from '../lib/password';
 
 export async function generateMetadata(): Promise<Metadata> {
   return { title: `${(await getCompany()).short} – Billing` };
 }
 
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
+  // an account that was removed while its owner was still signed in is signed out on the next page
+  const me = await sessionUser();
+  const names = await cachedUserNames();
+  if (me && me !== 'local' && names.length && !names.some(n => n.toLowerCase() === me.toLowerCase())) redirect('/logout');
   return (
     <html lang="en">
       <body>
-        {(await cookies()).has(AUTH_COOKIE) && (await usingDefaultLogin()) && <div role="alert" className="bg-red-600 px-3 py-1.5 text-center text-sm font-semibold text-white print:hidden">The first-run password is still in use. Open File &gt; Change Login and choose your own.</div>}
         <MenuBar company={(await getCompany()).short} />
         {children}
       </body>

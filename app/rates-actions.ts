@@ -5,6 +5,7 @@ import { db } from '../lib/db';
 import { MASTERS_TAG } from '../lib/masters';
 import { assertDayOpen } from '../lib/closedDays';
 import { rateOn, type RateRow } from '../lib/rates';
+import { sessionUser } from '../lib/password';
 
 const iso = (d: Date) => d.toISOString().slice(0, 10);
 const day = (s: string) => new Date(s + 'T00:00:00.000Z');
@@ -17,6 +18,7 @@ export async function saveRates(p: { date: string; rates: Record<number, number>
     if (closed) return { ok: false, error: closed };
     const [feeds, table] = await Promise.all([db.feedItem.findMany(), db.itemRate.findMany()]);
     const rows: RateRow[] = table.map(r => ({ feedItemId: r.feedItemId, date: iso(r.date), rate: r.rate }));
+    const who = await sessionUser();
     const ops: any[] = [];
     let changed = 0;
     for (const f of feeds) {
@@ -30,7 +32,7 @@ export async function saveRates(p: { date: string; rates: Record<number, number>
       const next = addDays(p.date, 1);
       if (!p.onward && !rows.some(r => r.feedItemId === f.id && r.date === next))
         ops.push(db.itemRate.create({ data: { feedItemId: f.id, date: day(next), rate: old } }));
-      ops.push(db.rateLog.create({ data: { feedItemId: f.id, itemName: f.name, forDate: day(p.date), oldRate: old, newRate: v, changedBy: '' } }));
+      ops.push(db.rateLog.create({ data: { feedItemId: f.id, itemName: f.name, forDate: day(p.date), oldRate: old, newRate: v, changedBy: who } }));
     }
     if (ops.length) await db.$transaction(ops);
     revalidateTag(MASTERS_TAG); revalidatePath('/rates'); revalidatePath('/billing'); revalidatePath('/cash-sales');

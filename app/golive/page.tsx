@@ -2,7 +2,7 @@ import { db } from '../../lib/db';
 import { getCompany, HEADING_KEYS } from '../../lib/agency';
 import { loadTallySettings } from '../../lib/tallySettings';
 import { missingSettings } from '../../lib/tallySettingsDefs';
-import { usingDefaultLogin } from '../../lib/password';
+import { cachedUserNames } from '../../lib/password';
 import { getStarts } from '../../lib/numbers';
 import { highestUsed } from '../golive-actions';
 import GoLive, { type Check } from './GoLive';
@@ -12,11 +12,11 @@ const ist = (d: Date) => new Date(d.getTime() + 5.5 * 3600e3).toISOString().slic
 
 export default async function GoLivePage() {
   const today = ist(new Date());
-  const [co, tally, starts, hi, feeds, rates, customers, backupRow, headRows, defaultLogin] = await Promise.all([
+  const [co, tally, starts, hi, feeds, rates, customers, backupRow, headRows, accounts] = await Promise.all([
     getCompany(), loadTallySettings(), getStarts(), highestUsed(),
     db.feedItem.findMany({ where: { active: true } }), db.itemRate.findMany(), db.customer.count({ where: { kind: 'credit' } }),
     db.setting.findUnique({ where: { key: 'lastBackupAt' } }),
-    db.setting.findMany({ where: { key: { in: HEADING_KEYS.map(k => `agency.${k}`) } } }), usingDefaultLogin(),
+    db.setting.findMany({ where: { key: { in: HEADING_KEYS.map(k => `agency.${k}`) } } }), cachedUserNames(),
   ]);
   const checks: Check[] = [];
   const hasAddr = headRows.some(r => r.key === 'agency.address' && r.value.trim());
@@ -35,7 +35,7 @@ export default async function GoLivePage() {
   checks.push({ label: 'Bag weights set', level: noWeight.length || !feeds.length ? 'red' : 'green', detail: noWeight.length ? `Missing: ${noWeight.map(f => f.name).join(', ')}` : `${feeds.length} items`, fix: '/rates' });
   const anyStart = Object.values(starts).some(v => v > 0);
   checks.push({ label: 'Starting numbers set', level: anyStart ? 'green' : 'amber', detail: anyStart ? 'Numbering continues from your old software.' : 'Numbering starts from the built-in numbers. Set them on this page if you are moving from old software.' });
-  checks.push({ label: 'Login enabled', level: defaultLogin ? 'amber' : 'green', detail: defaultLogin ? 'The login is on, but the first-run password has not been changed yet.' : 'Login is on with your own password.', fix: '/password' });
+  checks.push({ label: 'Login enabled', level: accounts.length ? 'green' : 'red', detail: accounts.length ? `Login is on. ${accounts.length} account(s): ${accounts.join(', ')}.` : 'No account exists yet, so nobody can sign in. Open the login page and use Create Account.', fix: '/login' });
   const b = backupRow?.value ?? '';
   checks.push({ label: 'Backup done today', level: b && ist(new Date(b)) === today ? 'green' : b ? 'amber' : 'red',
     detail: b ? `Last backup: ${new Date(b).toLocaleString('en-GB', { timeZone: 'Asia/Kolkata' })}` : 'No backup has been downloaded yet. Use File > Backup.', fix: '/api/backup', download: true });

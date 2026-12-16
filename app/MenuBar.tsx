@@ -7,7 +7,7 @@ import { useStatus } from './ui/kit';
 type Item = { label: string; href?: string; hint?: string; action?: 'print' | 'logout' | 'refresh' | 'backup'; disabled?: boolean; needsClosedDay?: boolean; children?: Item[] } | 'sep';
 
 // Screens that are already built. Any other menu target opens the "not built yet" window instead of failing.
-const BUILT = new Set(['/billing', '/bills', '/receipts', '/admin', '/cash-sales', '/purchase', '/agency', '/day', '/rates', '/password', '/golive', '/import']);
+const BUILT = new Set(['/billing', '/bills', '/receipts', '/admin', '/cash-sales', '/purchase', '/agency', '/day', '/rates', '/password', '/golive', '/import', '/users']);
 const target = (it: { label: string; href?: string }) => {
   const h = it.href ?? '';
   const base = h.split('?')[0];
@@ -22,7 +22,8 @@ const MENUS: { label: string; items: Item[] }[] = [
   { label: 'File', items: [
     { label: 'Agency Address', href: '/agency' },
     { label: 'Rates & Bags', href: '/rates' },
-    { label: 'Change Login', href: '/password' },
+    { label: 'Manage Users', href: '/users' },
+    { label: 'Change My Password', href: '/password' },
     { label: 'Backup', href: '/api/backup', action: 'backup' },
     { label: 'Go-live Check', href: '/golive' },
     { label: 'Import (CSV / Excel)', href: '/import' },

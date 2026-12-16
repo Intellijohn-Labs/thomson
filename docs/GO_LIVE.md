@@ -10,8 +10,8 @@ Do these in order. Take your time. Nothing here needs a developer except step 1.
 5. If something is wrong: `scripts/real-rollback.sql` removes only the new things, then restore from the backup if needed (see RUNBOOK.md).
 
 ## 2. First login
-1. Open the site. Login name `admin`. The first-run password is given to you by your developer (or `APP_PASSWORD` if it was set).
-2. The app takes you to **Change Login**. Choose your own login name and a password with at least 8 characters. Write it down in a safe place.
+1. Open the site. There is no ready-made login. On the login page use the **Create Account** tab: choose your login name and a password (at least 8 characters), and type the Admin Registration Code `THOMSON-ADMIN`. This code works only for the very first account.
+2. Open **File > Manage Users** and set your own registration code (at least 8 characters). Staff can then create their own account with it, or you can add them there. Write the passwords and the code down in a safe place. **Do this straight away: until the first account is created, anyone who knows the code can make it.**
 3. Use the **Logout** button (top right) when you leave the counter.
 
 ## 3. Put in your shop details
