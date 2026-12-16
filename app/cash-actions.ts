@@ -2,6 +2,7 @@
 // Cash sales: same steps as credit sales (app/actions.ts) but on their own tables and their own bill-number series.
 // Cash bills are never sent to Tally and never appear in any Tally JSON.
 import { db } from '../lib/db';
+import { getFeeds, getBranchesByName } from '../lib/masters';
 import { r2 } from '../lib/format';
 import type { BillDTO, SavePayload } from '../lib/types';
 import { revalidatePath } from 'next/cache';
@@ -26,7 +27,7 @@ function toDTO(b: any): BillDTO {
 }
 
 export async function getBillByNo(billNo: number): Promise<BillDTO | null> {
-  const b = await db.cashBill.findUnique({ where: { billNo }, include: { items: { orderBy: { id: 'asc' } }, branches: { orderBy: { id: 'asc' } } } });
+  const b = await db.cashBill.findUnique({ where: { billNo } });
   return b ? toDTO(b) : null;
 }
 
@@ -61,8 +62,8 @@ export async function saveBill(p: SavePayload): Promise<{ ok: true; billNo: numb
     const date = new Date(p.date + 'T00:00:00.000Z');
     const [prev, feeds, brs] = await Promise.all([
       p.id ? db.cashBill.findUnique({ where: { id: p.id }, select: { date: true } }) : Promise.resolve(null),
-      db.feedItem.findMany({ where: { id: { in: items.map(i => i.feedItemId) } } }),
-      db.branch.findMany({ where: { id: { in: branches.map(b => b.branchId) } } }),
+      getFeeds(), // cached master lists (cleared when an admin edits them): no database query
+      getBranchesByName(),
     ]);
     if (p.id) {
       const locked = await assertDayOpen(prev?.date, date); // a closed day cannot be edited
@@ -88,13 +89,13 @@ export async function saveBill(p: SavePayload): Promise<{ ok: true; billNo: numb
       if (p.id) {
         await tx.cashBillItem.deleteMany({ where: { billId: p.id } });
         await tx.cashBillBranch.deleteMany({ where: { billId: p.id } });
-        const b = await tx.cashBill.update({ where: { id: p.id }, data: { ...data, items: { create: itemRows }, branches: { create: branchRows } }, include: { items: { orderBy: { id: 'asc' } }, branches: { orderBy: { id: 'asc' } } } });
-        return b;
+        const b = await tx.cashBill.update({ where: { id: p.id }, data: { ...data, items: { createMany: { data: itemRows } }, branches: { createMany: { data: branchRows } } } });
+        return { ...b, items: itemRows, branches: branchRows }; // built from what was just written: no re-read
       }
       const max = await tx.cashBill.aggregate({ _max: { billNo: true } });
       const next = max._max.billNo ? max._max.billNo + 1 : FIRST_CASH_BILL_NO;
-      const b = await tx.cashBill.create({ data: { ...data, billNo: next, items: { create: itemRows }, branches: { create: branchRows } }, include: { items: { orderBy: { id: 'asc' } }, branches: { orderBy: { id: 'asc' } } } });
-      return b;
+      const b = await tx.cashBill.create({ data: { ...data, billNo: next, items: { createMany: { data: itemRows } }, branches: { createMany: { data: branchRows } } } });
+      return { ...b, items: itemRows, branches: branchRows }; // built from what was just written: no re-read
     });
     revalidatePath('/cash-sales');
     return { ok: true, billNo: saved.billNo, bill: toDTO(saved) };

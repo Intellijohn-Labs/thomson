@@ -3,7 +3,7 @@ import { db } from '../lib/db';
 import { r2 } from '../lib/format';
 import type { BillDTO, SavePayload } from '../lib/types';
 import { revalidatePath, revalidateTag } from 'next/cache';
-import { MASTERS_TAG } from '../lib/masters';
+import { MASTERS_TAG, getFeeds, getBranchesByName } from '../lib/masters';
 import { assertDayOpen } from '../lib/closedDays';
 import { getCompany } from '../lib/agency';
 import { TS } from '../lib/tallyStatus';
@@ -68,8 +68,8 @@ export async function saveBill(p: SavePayload): Promise<{ ok: true; billNo: numb
     // one parallel round: the existing bill (date + Tally status) and the feed/branch rows
     const [prev, feeds, brs] = await Promise.all([
       p.id ? db.bill.findUnique({ where: { id: p.id }, select: { date: true, tallyStatus: true } }) : Promise.resolve(null),
-      db.feedItem.findMany({ where: { id: { in: items.map(i => i.feedItemId) } } }),
-      db.branch.findMany({ where: { id: { in: branches.map(b => b.branchId) } } }),
+      getFeeds(), // cached master lists (cleared when an admin edits them): no database query
+      getBranchesByName(),
     ]);
     if (p.id) { // a bill on a closed day cannot be edited (Tally status actions are not affected)
       const locked = await assertDayOpen(prev?.date, new Date(p.date + 'T00:00:00.000Z'));
@@ -102,18 +102,16 @@ export async function saveBill(p: SavePayload): Promise<{ ok: true; billNo: numb
         await tx.billBranch.deleteMany({ where: { billId: p.id } });
         const b = await tx.bill.update({
           where: { id: p.id },
-          data: { ...data, tallyStatus, items: { create: itemRows }, branches: { create: branchRows } },
-          include: { items: { orderBy: { id: 'asc' } }, branches: { orderBy: { id: 'asc' } } },
+          data: { ...data, tallyStatus, items: { createMany: { data: itemRows } }, branches: { createMany: { data: branchRows } } }
         });
-        return b;
+        return { ...b, items: itemRows, branches: branchRows }; // built from what was just written: no re-read
       }
       const max = await tx.bill.aggregate({ _max: { billNo: true } });
       const next = max._max.billNo ? max._max.billNo + 1 : FIRST_BILL_NO;
       const b = await tx.bill.create({
-        data: { ...data, billNo: next, items: { create: itemRows }, branches: { create: branchRows } },
-        include: { items: { orderBy: { id: 'asc' } }, branches: { orderBy: { id: 'asc' } } },
+        data: { ...data, billNo: next, items: { createMany: { data: itemRows } }, branches: { createMany: { data: branchRows } } }
       });
-      return b;
+      return { ...b, items: itemRows, branches: branchRows }; // built from what was just written: no re-read
     });
     revalidatePath('/bills');
     return { ok: true, billNo: saved.billNo, bill: toDTO(saved) };
