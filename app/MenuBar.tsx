@@ -147,12 +147,10 @@ export default function MenuBar({ company }: { company: string }) {
     fetch('/api/day/closed').then(r => (r.ok ? r.json() : { days: [] })).then(j => setHasClosed((j.days ?? []).length > 0)).catch(() => setHasClosed(false));
   }, [open, drawer]);
 
-  // warm up the menu destinations that exist so page changes feel instant
-  useEffect(() => {
-    ALL_ITEMS(MENUS.flatMap(m => m.items)).forEach(it => {
-      if (it !== 'sep' && it.href && !it.action) { const t = target(it); if (!t.startsWith('/soon')) router.prefetch(t); }
-    });
-  }, [router]);
+  // Warm up only the item the pointer is on. (Warming every menu page on every screen made each screen run ~15 other pages' database queries.)
+  const warm = (it: { href?: string; action?: string }) => {
+    if (it.href && !it.action) { const t = target(it as { label: string; href?: string }); if (!t.startsWith('/soon')) router.prefetch(t); }
+  };
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -200,7 +198,7 @@ export default function MenuBar({ company }: { company: string }) {
       );
     }
     return (
-      <button key={it.label} disabled={off(it)} onClick={() => run(it)} onMouseEnter={() => setSub(null)}
+      <button key={it.label} disabled={off(it)} onClick={() => run(it)} onMouseEnter={() => { setSub(null); warm(it); }}
         className={`flex w-full items-center justify-between gap-6 px-3 py-2 text-left text-sm ${rowCls(it)}`}>
         <span>{it.label}</span>{it.hint && <kbd>{it.hint}</kbd>}
       </button>
