@@ -4,7 +4,8 @@ import { num, r2, todayInput } from '../../lib/format';
 import type { BillDTO, BranchDTO, CustomerDTO, FeedDTO } from '../../lib/types';
 import * as creditApi from '../actions';
 import * as cashApi from '../cash-actions';
-import PrintModal from './PrintModal';
+import dynamic from 'next/dynamic';
+const PrintModal = dynamic(() => import('./PrintModal')); // loaded only when a print preview opens
 import { statusClass, statusLabel } from '../../lib/tallyStatus';
 import type { PrintBill } from '../../lib/dotmatrix';
 import { Btn, Card, Page, Toast, dmy, parseDmy, useStatus } from '../ui/kit';
