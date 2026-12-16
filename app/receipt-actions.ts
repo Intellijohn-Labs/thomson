@@ -1,4 +1,5 @@
 'use server';
+import { getStarts, nextNumber, receiptNo } from '../lib/numbers';
 import { db } from '../lib/db';
 import { r2 } from '../lib/format';
 import { revalidatePath } from 'next/cache';
@@ -23,8 +24,9 @@ export async function saveReceipt(p: ReceiptInput): Promise<{ ok: boolean; error
   try {
     let voucherNum = p.voucherNum?.trim();
     if (!voucherNum) {
-      const last = await db.receipt.findFirst({ orderBy: { id: 'desc' } });
-      voucherNum = `RCT/${String((last?.id ?? 0) + 1).padStart(5, '0')}`;
+      // one more than the highest RCT number used, never below the Starting number (File > Go-live)
+      const [last, start] = await Promise.all([db.receipt.findFirst({ orderBy: { id: 'desc' } }), getStarts()]);
+      voucherNum = `RCT/${String(nextNumber(last ? Math.max(receiptNo(last.voucherNum), last.id) : 0, 1, start.receipt)).padStart(5, '0')}`;
     }
     await db.receipt.create({ data: {
       voucherNum, date: new Date(p.date + 'T00:00:00.000Z'), voucherType: p.voucherType, bankLedger: p.bankLedger.trim(),

@@ -7,7 +7,7 @@ import { useStatus } from './ui/kit';
 type Item = { label: string; href?: string; hint?: string; action?: 'print' | 'logout' | 'refresh' | 'backup'; disabled?: boolean; needsClosedDay?: boolean; children?: Item[] } | 'sep';
 
 // Screens that are already built. Any other menu target opens the "not built yet" window instead of failing.
-const BUILT = new Set(['/billing', '/bills', '/receipts', '/admin', '/cash-sales', '/purchase', '/agency', '/day', '/rates', '/password']);
+const BUILT = new Set(['/billing', '/bills', '/receipts', '/admin', '/cash-sales', '/purchase', '/agency', '/day', '/rates', '/password', '/golive', '/import']);
 const target = (it: { label: string; href?: string }) => {
   const h = it.href ?? '';
   const base = h.split('?')[0];
@@ -24,6 +24,8 @@ const MENUS: { label: string; items: Item[] }[] = [
     { label: 'Rates & Bags', href: '/rates' },
     { label: 'Change Login', href: '/password' },
     { label: 'Backup', href: '/api/backup', action: 'backup' },
+    { label: 'Go-live Check', href: '/golive' },
+    { label: 'Import (CSV / Excel)', href: '/import' },
     { label: 'Refresh', action: 'refresh' },
     'sep',
     { label: 'Rebuild Index', disabled: true },
@@ -88,6 +90,8 @@ export default function MenuBar({ company, authOn = true }: { company: string; a
   const [focusSub, setFocusSub] = useState<string | null>(null); // open a submenu from the keyboard and focus its first item
   const [drawer, setDrawer] = useState(false);
   const [hasClosed, setHasClosed] = useState(false);
+  const first = useRef(true); // also look once when the page opens, so the File menu can show the backup reminder
+  const [backupToday, setBackupToday] = useState(true); // false = remind: no backup downloaded today
   const ref = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -145,8 +149,9 @@ export default function MenuBar({ company, authOn = true }: { company: string; a
 
   // which days are closed (decides whether "Day Sales Opening" is available); read when the File menu opens
   useEffect(() => {
-    if (open !== 'File' && !drawer) return;
-    fetch('/api/day/closed').then(r => (r.ok ? r.json() : { days: [] })).then(j => setHasClosed((j.days ?? []).length > 0)).catch(() => setHasClosed(false));
+    if (open !== 'File' && !drawer && !first.current) return;
+    first.current = false;
+    fetch('/api/day/closed').then(r => (r.ok ? r.json() : { days: [] })).then(j => { setHasClosed((j.days ?? []).length > 0); setBackupToday(j.backupToday !== false); }).catch(() => setHasClosed(false));
   }, [open, drawer]);
 
   // Warm up only the item the pointer is on. (Warming every menu page on every screen made each screen run ~15 other pages' database queries.)
@@ -202,7 +207,7 @@ export default function MenuBar({ company, authOn = true }: { company: string; a
     return (
       <button key={it.label} disabled={off(it)} onClick={() => run(it)} onMouseEnter={() => { setSub(null); warm(it); }}
         className={`flex w-full items-center justify-between gap-6 px-3 py-2 text-left text-sm ${rowCls(it)}`}>
-        <span>{it.label}</span>{it.hint && <kbd>{it.hint}</kbd>}
+        <span>{it.label}{it.action === 'backup' && !backupToday && <span className="ml-2 rounded-full bg-amber-100 px-2 py-0.5 text-xs font-semibold text-amber-800">not done today - click to backup</span>}</span>{it.hint && <kbd>{it.hint}</kbd>}
       </button>
     );
   });
@@ -232,7 +237,7 @@ export default function MenuBar({ company, authOn = true }: { company: string; a
                   }
                 }} data-top={m.label}
                 onMouseEnter={() => { if (open) { setSub(null); setOpen(m.label); } }}>
-                {m.label}
+                {m.label}{m.label === 'File' && !backupToday && <span className="h-2 w-2 rounded-full bg-amber-500" title="No backup downloaded today" />}
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="h-3.5 w-3.5 opacity-60"><polyline points="6 9 12 15 18 9" /></svg>
               </button>
               {open === m.label && (

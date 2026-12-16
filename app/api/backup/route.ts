@@ -11,6 +11,8 @@ export async function GET() {
     const key = m.name[0].toLowerCase() + m.name.slice(1);
     out[m.name] = await (db as any)[key].findMany();
   }
+  const now = new Date().toISOString();
+  await db.setting.upsert({ where: { key: 'lastBackupAt' }, update: { value: now }, create: { key: 'lastBackupAt', value: now } }); // for the Go-live check / File menu reminder
   const body = JSON.stringify({ app: 'thomson-billing', createdAt: new Date().toISOString(), tables: out });
   return new NextResponse(body, { headers: {
     'Content-Type': 'application/json; charset=utf-8',

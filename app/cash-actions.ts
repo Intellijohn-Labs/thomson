@@ -8,12 +8,13 @@ import type { BillDTO, SavePayload } from '../lib/types';
 import { revalidatePath } from 'next/cache';
 import { assertDayOpen } from '../lib/closedDays';
 import { getCompany } from '../lib/agency';
+import { getStarts, nextNumber } from '../lib/numbers';
 
 const FIRST_CASH_BILL_NO = 1;
 
 export async function getNextBillNo(): Promise<number> {
   const last = await db.cashBill.aggregate({ _max: { billNo: true } });
-  return last._max.billNo ? last._max.billNo + 1 : FIRST_CASH_BILL_NO;
+  return nextNumber(last._max.billNo, FIRST_CASH_BILL_NO, (await getStarts()).cash);
 }
 
 function toDTO(b: any): BillDTO {
@@ -85,6 +86,7 @@ export async function saveBill(p: SavePayload): Promise<{ ok: true; billNo: numb
       date, customerId: p.customerId, remarks: p.remarks, totalQty, totalAmount, tcsRate: p.tcsRate, tcs, grandTotal,
       damagedQty: Math.max(0, Number(p.damagedQty) || 0), damagedRate: Math.max(0, Number(p.damagedRate) || 0),
     };
+    const start = (await getStarts()).cash;
     const saved = await db.$transaction(async tx => {
       if (p.id) {
         await tx.cashBillItem.deleteMany({ where: { billId: p.id } });
@@ -93,7 +95,7 @@ export async function saveBill(p: SavePayload): Promise<{ ok: true; billNo: numb
         return { ...b, items: itemRows, branches: branchRows }; // built from what was just written: no re-read
       }
       const max = await tx.cashBill.aggregate({ _max: { billNo: true } });
-      const next = max._max.billNo ? max._max.billNo + 1 : FIRST_CASH_BILL_NO;
+      const next = nextNumber(max._max.billNo, FIRST_CASH_BILL_NO, start);
       const b = await tx.cashBill.create({ data: { ...data, billNo: next, items: { createMany: { data: itemRows } }, branches: { createMany: { data: branchRows } } } });
       return { ...b, items: itemRows, branches: branchRows }; // built from what was just written: no re-read
     });

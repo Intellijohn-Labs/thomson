@@ -7,12 +7,13 @@ import { MASTERS_TAG, getFeeds, getBranchesByName } from '../lib/masters';
 import { assertDayOpen } from '../lib/closedDays';
 import { getCompany, AGENCY_TAG, HEADING_KEYS } from '../lib/agency';
 import { TS } from '../lib/tallyStatus';
+import { getStarts, nextNumber } from '../lib/numbers';
 
 const FIRST_BILL_NO = 14738;
 
 export async function getNextBillNo(): Promise<number> {
   const last = await db.bill.aggregate({ _max: { billNo: true } });
-  return last._max.billNo ? last._max.billNo + 1 : FIRST_BILL_NO;
+  return nextNumber(last._max.billNo, FIRST_BILL_NO, (await getStarts()).credit);
 }
 
 function toDTO(b: any): BillDTO {
@@ -94,6 +95,7 @@ export async function saveBill(p: SavePayload): Promise<{ ok: true; billNo: numb
       damagedQty: Math.max(0, Number(p.damagedQty) || 0), damagedRate: Math.max(0, Number(p.damagedRate) || 0), // stored only; not in totals
     };
 
+    const start = (await getStarts()).credit;
     const saved = await db.$transaction(async tx => {
       if (p.id) {
         // A bill that already reached Tally and is then edited must not silently look "Pending" again.
@@ -107,7 +109,7 @@ export async function saveBill(p: SavePayload): Promise<{ ok: true; billNo: numb
         return { ...b, items: itemRows, branches: branchRows }; // built from what was just written: no re-read
       }
       const max = await tx.bill.aggregate({ _max: { billNo: true } });
-      const next = max._max.billNo ? max._max.billNo + 1 : FIRST_BILL_NO;
+      const next = nextNumber(max._max.billNo, FIRST_BILL_NO, start);
       const b = await tx.bill.create({
         data: { ...data, billNo: next, items: { createMany: { data: itemRows } }, branches: { createMany: { data: branchRows } } }
       });

@@ -5,6 +5,7 @@ import { r2 } from '../lib/format';
 import { PRODUCTS, openingKey, productOf, type Product } from '../lib/stock';
 import { revalidatePath, revalidateTag } from 'next/cache';
 import { MASTERS_TAG } from '../lib/masters';
+import { getStarts, nextNumber } from '../lib/numbers';
 
 export type PurchaseDTO = {
   id: number; srNo: number; invoiceNo: string; date: string; supplierId: number | null; name: string; place: string; gstin: string; remarks: string;
@@ -19,7 +20,7 @@ const toDTO = (p: any): PurchaseDTO => ({
 
 export async function getNextSrNo(): Promise<number> {
   const m = await db.purchase.aggregate({ _max: { srNo: true } });
-  return (m._max.srNo ?? 0) + 1;
+  return nextNumber(m._max.srNo, 1, (await getStarts()).purchase);
 }
 
 /**
@@ -79,13 +80,14 @@ export async function savePurchase(p: Omit<PurchaseDTO, 'id' | 'srNo'> & { id?: 
       .map(i => ({ product: i.product, qty: i.qty, rate: i.rate, amount: r2(i.qty * i.rate) }));
     if (!items.length) return { ok: false, error: 'Enter a quantity for at least one product.' };
     const data = { invoiceNo: p.invoiceNo.trim(), date: new Date(p.date + 'T00:00:00.000Z'), supplierId: p.supplierId, name: p.name.trim(), place: p.place, gstin: p.gstin, remarks: p.remarks };
+    const start = (await getStarts()).purchase;
     const srNo = await db.$transaction(async tx => {
       if (p.id) {
         await tx.purchaseItem.deleteMany({ where: { purchaseId: p.id } });
         return (await tx.purchase.update({ where: { id: p.id }, data: { ...data, items: { create: items } } })).srNo;
       }
       const m = await tx.purchase.aggregate({ _max: { srNo: true } });
-      return (await tx.purchase.create({ data: { ...data, srNo: (m._max.srNo ?? 0) + 1, items: { create: items } } })).srNo;
+      return (await tx.purchase.create({ data: { ...data, srNo: nextNumber(m._max.srNo, 1, start), items: { create: items } } })).srNo;
     });
     revalidatePath('/purchase');
     return { ok: true, srNo };
