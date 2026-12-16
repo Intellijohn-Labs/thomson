@@ -101,7 +101,7 @@ export default function PurchaseScreen(props: { suppliers: SupplierDTO[]; nextSr
       <div className="grid items-start gap-4 lg:grid-cols-2">
         <Card title="Purchase details">
           <div className="grid grid-cols-2 gap-3">
-            <div><span className="mb-1 block text-xs font-medium text-slate-600">S.R. No.</span>
+            <div><span className="mb-1 block text-sm font-medium text-slate-700">S.R. No.</span>
               <div className="flex h-9 items-center rounded-md border border-slate-200 bg-slate-50 px-2.5 font-semibold tabular-nums">{srNo}</div></div>
             <Field label="Invoice No."><TextIn aria-label="Invoice No." value={invoiceNo} onChange={e => setInvoiceNo(e.target.value)} /></Field>
             <Field label="Date" className="col-span-2 sm:col-span-1"><DateIn aria-label="Date" value={date} onChange={setDate} /></Field>
@@ -144,11 +144,11 @@ export default function PurchaseScreen(props: { suppliers: SupplierDTO[]; nextSr
                       <td className="px-2 py-1.5 text-right tabular-nums text-slate-600" aria-label={`${r.product} stock`}>{stock[r.product] ?? 0}</td>
                       <td className="px-1 py-1.5"><TextIn num inputMode="decimal" aria-label={`${r.product} quantity`} value={r.qty} onChange={e => setRows(rs => rs.map((x, j) => j === i ? { ...x, qty: e.target.value.replace(/[^\d.]/g, '') } : x))} /></td>
                       <td className="px-1 py-1.5"><TextIn num inputMode="decimal" aria-label={`${r.product} rate`} value={r.rate} onChange={e => setRows(rs => rs.map((x, j) => j === i ? { ...x, rate: e.target.value.replace(/[^\d.]/g, '') } : x))} /></td>
-                      <td className="px-3 py-1.5 text-right tabular-nums">{n(r.qty) * n(r.rate) ? amt(n(r.qty) * n(r.rate)) : ''}</td>
+                      <td className="px-3 py-1.5 text-right text-base font-semibold tabular-nums">{n(r.qty) * n(r.rate) ? amt(n(r.qty) * n(r.rate)) : ''}</td>
                     </tr>
                   ))}
                 </tbody>
-                <tfoot><tr className="border-t border-slate-200 bg-slate-50 font-bold text-red-600">
+                <tfoot><tr className="border-t border-slate-200 bg-slate-50 text-base font-bold text-red-600">
                   <td className="px-3 py-2">Total</td><td /><td className="px-2 py-2 text-right tabular-nums">{total.qty || ''}</td><td /><td className="px-3 py-2 text-right tabular-nums">{total.amount ? amt(total.amount) : ''}</td></tr></tfoot>
               </table>
             </div>
@@ -168,9 +168,9 @@ export default function PurchaseScreen(props: { suppliers: SupplierDTO[]; nextSr
           <div className="w-[95vw] max-w-sm overflow-hidden rounded-lg border border-slate-300 bg-white shadow-xl">
             <div className="bg-slate-800 px-4 py-2 text-sm font-semibold text-white">New supplier</div>
             <div className="space-y-3 p-4">
-              <label className="block"><span className="mb-1 block text-xs font-medium text-slate-600">Name</span><input autoFocus className="inp" aria-label="Supplier name" value={newSup.name} onChange={e => setNewSup({ ...newSup, name: e.target.value })} /></label>
-              <label className="block"><span className="mb-1 block text-xs font-medium text-slate-600">Place</span><input className="inp" aria-label="Supplier place" value={newSup.place} onChange={e => setNewSup({ ...newSup, place: e.target.value })} /></label>
-              <label className="block"><span className="mb-1 block text-xs font-medium text-slate-600">GSTIN</span><input className="inp" aria-label="Supplier GSTIN" value={newSup.gstin} onChange={e => setNewSup({ ...newSup, gstin: e.target.value })} /></label>
+              <label className="block"><span className="mb-1 block text-sm font-medium text-slate-700">Name</span><input autoFocus className="inp" aria-label="Supplier name" value={newSup.name} onChange={e => setNewSup({ ...newSup, name: e.target.value })} /></label>
+              <label className="block"><span className="mb-1 block text-sm font-medium text-slate-700">Place</span><input className="inp" aria-label="Supplier place" value={newSup.place} onChange={e => setNewSup({ ...newSup, place: e.target.value })} /></label>
+              <label className="block"><span className="mb-1 block text-sm font-medium text-slate-700">GSTIN</span><input className="inp" aria-label="Supplier GSTIN" value={newSup.gstin} onChange={e => setNewSup({ ...newSup, gstin: e.target.value })} /></label>
               <div className="flex gap-2"><Btn variant="primary" icon="save" onClick={saveSupplier}>Save supplier</Btn><Btn icon="x" onClick={() => setNewSup(null)}>Cancel</Btn></div>
             </div>
           </div>

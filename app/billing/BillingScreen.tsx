@@ -292,8 +292,8 @@ export default function BillingScreen(props: {
   const showCust = custOpen && !customerId;
   const showBranch = activeRow !== null && !rows.find(r => r.key === activeRow)?.branchId;
   const tcsShown = tcsPct ?? (tcsOverride !== null ? (n(tcsOverride) ? tcsOverride : '') : (autoTcs ? String(autoTcs) : ''));
-  const lab = 'mb-1 block text-xs font-medium text-slate-600';
-  const th = 'border-b border-slate-200 bg-slate-50 px-2 py-2 text-xs font-semibold uppercase tracking-wide text-slate-500';
+  const lab = 'mb-1 block text-sm font-medium text-slate-700';
+  const th = 'border-b border-slate-200 bg-slate-50 px-2 py-2 text-[13px] font-semibold uppercase tracking-wide text-slate-500';
   const ddHead = 'sticky top-0 bg-slate-100 px-3 py-1.5 text-left text-xs font-semibold uppercase tracking-wide text-slate-600';
 
   // the branch list opens under the row being typed in (fixed position, so a scrolling branch area can't cut it off)
@@ -424,22 +424,22 @@ export default function BillingScreen(props: {
                         <td className="px-1 py-1.5"><input data-nav={`f-${i}-qty`} aria-label={`${f.name} quantity`} className="inp num font-semibold" inputMode="decimal" value={f.qty}
                           onChange={e => setFeedRows(rs => rs.map((r, j) => j === i ? { ...r, qty: e.target.value.replace(/[^\d.]/g, '') } : r))}
                           onFocus={e => e.currentTarget.select()} onKeyDown={e => onFeedKey(e, i, 'qty')} /></td>
-                        <td className="px-1 py-1.5"><input data-nav={`f-${i}-rate`} aria-label={`${f.name} rate`} className="inp num text-slate-600" inputMode="decimal" value={f.rate}
+                        <td className="px-1 py-1.5"><input data-nav={`f-${i}-rate`} aria-label={`${f.name} rate`} className="inp num" inputMode="decimal" value={f.rate}
                           onChange={e => setFeedRows(rs => rs.map((r, j) => j === i ? { ...r, rate: e.target.value.replace(/[^\d.]/g, '') } : r))}
                           onFocus={e => e.currentTarget.select()} onKeyDown={e => onFeedKey(e, i, 'rate')} /></td>
-                        <td className="whitespace-nowrap py-1.5 pl-1 pr-3 text-right tabular-nums sm:pl-2 sm:pr-4">{feedAmt(f) ? amt(feedAmt(f)) : ''}</td>
+                        <td className="whitespace-nowrap py-1.5 pl-1 pr-3 text-right text-base font-semibold tabular-nums sm:pl-2 sm:pr-4">{feedAmt(f) ? amt(feedAmt(f)) : ''}</td>
                       </tr>
                     ))}
                     <tr className="bg-amber-50/40">
                       <td className="py-1.5 pl-3 pr-1 sm:whitespace-nowrap sm:pl-4 sm:pr-2">Damaged Feed<div className="text-[10px] font-normal text-slate-400">not in total</div></td>
                       <td className="px-1 py-1.5"><input data-nav={`f-${feedRows.length}-qty`} aria-label="Damaged Feed quantity" className="inp num font-semibold" inputMode="decimal" value={damQty}
                         onChange={e => setDamQty(e.target.value.replace(/[^\d.]/g, ''))} onFocus={e => e.currentTarget.select()} onKeyDown={e => onFeedKey(e, feedRows.length, 'qty')} /></td>
-                      <td className="px-1 py-1.5"><input data-nav={`f-${feedRows.length}-rate`} aria-label="Damaged Feed rate" className="inp num text-slate-600" inputMode="decimal" value={damRate}
+                      <td className="px-1 py-1.5"><input data-nav={`f-${feedRows.length}-rate`} aria-label="Damaged Feed rate" className="inp num" inputMode="decimal" value={damRate}
                         onChange={e => setDamRate(e.target.value.replace(/[^\d.]/g, ''))} onFocus={e => e.currentTarget.select()} onKeyDown={e => onFeedKey(e, feedRows.length, 'rate')} /></td>
-                      <td className="whitespace-nowrap py-1.5 pl-1 pr-3 text-right tabular-nums text-slate-400 sm:pl-2 sm:pr-4">{n(damQty) * n(damRate) ? amt(n(damQty) * n(damRate)) : ''}</td>
+                      <td className="whitespace-nowrap py-1.5 pl-1 pr-3 text-right text-base font-semibold tabular-nums text-slate-500 sm:pl-2 sm:pr-4">{n(damQty) * n(damRate) ? amt(n(damQty) * n(damRate)) : ''}</td>
                     </tr>
                   </tbody>
-                  <tfoot><tr className="border-t border-slate-200 bg-slate-50 font-semibold">
+                  <tfoot><tr className="border-t border-slate-200 bg-slate-50 text-base font-bold">
                     <td className="py-2 pl-3 sm:pl-4">Total</td>
                     <td className="px-2 py-2 text-right tabular-nums sm:px-3">{showNum(totalQty)}</td><td />
                     <td className="py-2 pl-1 pr-3 text-right tabular-nums sm:pl-2 sm:pr-4">{totalAmount ? amt(totalAmount) : ''}</td>

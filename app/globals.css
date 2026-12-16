@@ -7,17 +7,20 @@
 }
 
 @layer components {
-  .inp { @apply h-9 w-full rounded-md border border-slate-300 bg-white px-2.5 text-[15px] text-ink outline-none focus:border-brand focus:ring-2 focus:ring-brand/40; }
+  .inp { @apply h-9 w-full rounded-md border border-slate-300 bg-white px-2.5 text-base text-ink; }
   textarea.inp { @apply h-auto; }
   .inp[readonly] { @apply bg-slate-50 text-slate-600; }
-  .inp:disabled { @apply bg-slate-50 text-slate-400; }
+  .inp:disabled { @apply bg-slate-50 text-slate-600; }
+  /* placeholders: readable (4.6:1 on white or the light grey fields) but lighter than real values */
+  .inp::placeholder, .rpt-in::placeholder { color: #64748b; opacity: 1; }
   select.inp { @apply pr-6; }
   .num { @apply text-right tabular-nums; }
-  .btn { @apply inline-flex h-9 items-center justify-center gap-1.5 rounded-md border border-slate-300 bg-white px-3.5 text-sm font-medium text-ink hover:bg-slate-50 active:bg-slate-100 disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand/50; }
-  .btn-primary { @apply border-brand bg-brand text-white hover:bg-brand-dark; }
+  .inp.num { @apply text-base font-semibold; }
+  .btn { @apply inline-flex h-10 items-center justify-center gap-1.5 rounded-md border border-slate-300 bg-white px-3.5 text-sm font-medium text-ink hover:bg-slate-50 active:bg-slate-100 disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand/50; }
+  .btn-primary { @apply h-11 border-brand bg-brand px-5 text-[15px] font-semibold text-white shadow-md hover:bg-brand-dark; }
   .btn-danger { @apply border-red-300 text-red-700 hover:bg-red-50; }
   .card { @apply rounded-md border border-slate-200 bg-white shadow-sm; }
-  .th { @apply bg-slate-50 px-2 py-1.5 text-left text-xs font-semibold uppercase tracking-wide text-slate-500; }
+  .th { @apply bg-slate-50 px-2 py-1.5 text-left text-[13px] font-semibold uppercase tracking-wide text-slate-500; }
   @media (max-width: 639px) {
     .inp, .btn { min-height: 44px; }
     .inp { font-size: 16px; }
@@ -29,9 +32,27 @@
   .lst tbody tr[aria-selected="true"] { @apply bg-blue-600 text-white; }
   /* report windows: red monospace labels */
   .rpt-label { @apply font-mono text-sm font-bold uppercase tracking-wide text-red-600; }
-  .rpt-in { @apply h-9 rounded-md border border-slate-300 bg-white px-2 font-mono text-[15px] uppercase outline-none focus:border-brand focus:ring-2 focus:ring-brand/40; }
+  .rpt-in { @apply h-9 rounded-md border border-slate-300 bg-white px-2 font-mono text-[15px] uppercase; }
+  /* keyboard focus: 2px green outline + light green background (after the readonly / disabled rules so it always shows) */
+  .inp:focus, .rpt-in:focus { outline: 2px solid #146C43; outline-offset: 0; border-color: #146C43; background-color: #EAF4EE; }
   kbd { @apply rounded border border-slate-300 bg-slate-50 px-1 font-mono text-[10px] text-slate-600; }
 }
 
 input[type='checkbox'] { accent-color: #146C43; }
 :focus-visible { outline: 2px solid #146C43; outline-offset: 1px; }
+
+/* Short screens (e.g. 1366x768 laptops): tighter spacing so a normal bill fits without scrolling. Colours and layout unchanged. */
+@media (min-width: 1024px) and (max-height: 820px) {
+  .pg { padding-top: 0.5rem; padding-bottom: 0.5rem; }
+  .pg-title { margin-bottom: 0.375rem; }
+  .card-hd { padding-top: 0.25rem; padding-bottom: 0.25rem; }
+  .card-bd { padding: 0.5rem 0.75rem; }
+  .inp, .pg [class~="h-9"] { height: 2rem; }
+  textarea.inp { height: 2.75rem; }
+  .pg label > span.mb-1, .pg span.mb-1 { margin-bottom: 0; }
+  .pg .space-y-4 > :not([hidden]) ~ :not([hidden]) { margin-top: 0.5rem; }
+  .pg .space-y-2 > :not([hidden]) ~ :not([hidden]) { margin-top: 0.25rem; }
+  .pg .gap-3 { gap: 0.25rem 0.75rem; }
+  .pg td, .pg .th { padding-top: 0.125rem; padding-bottom: 0.125rem; }
+  .pg tfoot td { padding-top: 0.375rem; padding-bottom: 0.375rem; }
+}

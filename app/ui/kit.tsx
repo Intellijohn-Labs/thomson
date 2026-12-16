@@ -70,17 +70,17 @@ export const Btn = React.forwardRef<HTMLButtonElement, BtnProps>(function Btn({ 
 export const Card = ({ title, aside, children, className = '' }: { title?: React.ReactNode; aside?: React.ReactNode; children: React.ReactNode; className?: string }) => (
   <section className={`rounded-lg border border-slate-200 bg-white shadow-sm ${className}`}>
     {(title || aside) && (
-      <div className="flex items-center justify-between border-b border-slate-100 px-4 py-2.5">
+      <div className="card-hd flex items-center justify-between border-b border-slate-100 px-4 py-2.5">
         <h2 className="text-sm font-semibold text-slate-800">{title}</h2>{aside}
       </div>
     )}
-    <div className="p-4">{children}</div>
+    <div className="card-bd p-4">{children}</div>
   </section>
 );
 
 export const Field = ({ label, hint, className = '', children }: { label: React.ReactNode; hint?: React.ReactNode; className?: string; children: React.ReactNode }) => (
   <label className={`block ${className}`}>
-    <span className="mb-1 block text-xs font-medium text-slate-600">{label}</span>
+    <span className="mb-1 block text-sm font-medium text-slate-700">{label}</span>
     {children}
     {hint && <span className="mt-0.5 block text-xs text-slate-500">{hint}</span>}
   </label>
@@ -105,7 +105,7 @@ export function DateIn({ value, onChange, className = '', ...rest }: { value: st
 /** Table styling used by every list. */
 export const tableWrap = 'overflow-auto rounded-lg border border-slate-200 bg-white shadow-sm';
 export const tbl = 'w-full min-w-max text-sm';
-export const thc = 'sticky top-0 z-10 whitespace-nowrap border-b border-slate-200 bg-slate-50 px-3 py-2 text-left text-xs font-semibold uppercase tracking-wide text-slate-500';
+export const thc = 'sticky top-0 z-10 whitespace-nowrap border-b border-slate-200 bg-slate-50 px-3 py-2 text-left text-[13px] font-semibold uppercase tracking-wide text-slate-500';
 export const tdc = 'whitespace-nowrap px-3 py-2';
 
 /** Page shell: title, content, sticky action bar. Enter moves to the next [data-f] field; Esc leaves a field. */
@@ -125,8 +125,8 @@ export function Page({ title, badge, onLastEnter, actions, children, wide, statu
   };
   return (
     <main className="min-h-[calc(100vh-57px)] bg-slate-50 pb-6 text-slate-800 sm:pb-28" onKeyDown={onKey}>
-      <div className={`mx-auto px-4 py-4 ${wide ? 'max-w-[1400px]' : 'max-w-[1280px]'}`}>
-        <div className="mb-3 flex flex-wrap items-center gap-3">
+      <div className={`pg mx-auto px-4 py-4 ${wide ? 'max-w-[1400px]' : 'max-w-[1280px]'}`}>
+        <div className="pg-title mb-3 flex flex-wrap items-center gap-3">
           <h1 className="text-xl font-semibold text-slate-900">{title}</h1>{badge}
         </div>
         {children}
