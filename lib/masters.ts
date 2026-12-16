@@ -16,3 +16,6 @@ export const getBranchesByCode = unstable_cache(() => db.branch.findMany({ order
 export const getFeeds = unstable_cache(() => db.feedItem.findMany({ orderBy: { sortOrder: 'asc' } }), ['feeds'], opt);
 export const getCustomerNames = unstable_cache(
   () => db.customer.findMany({ where: { kind: 'credit' }, orderBy: { name: 'asc' }, select: { id: true, name: true } }), ['customer-names'], opt);
+
+// suppliers (Purchase screen); addSupplier clears the masters tag
+export const getSuppliers = unstable_cache(() => db.supplier.findMany({ orderBy: { name: 'asc' } }), ['suppliers-by-name'], opt);

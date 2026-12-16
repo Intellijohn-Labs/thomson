@@ -3,7 +3,8 @@
 import { db } from '../lib/db';
 import { r2 } from '../lib/format';
 import { PRODUCTS, openingKey, productOf, type Product } from '../lib/stock';
-import { revalidatePath } from 'next/cache';
+import { revalidatePath, revalidateTag } from 'next/cache';
+import { MASTERS_TAG } from '../lib/masters';
 
 export type PurchaseDTO = {
   id: number; srNo: number; invoiceNo: string; date: string; supplierId: number | null; name: string; place: string; gstin: string; remarks: string;
@@ -102,6 +103,7 @@ export async function addSupplier(s: { name: string; place: string; gstin: strin
   try {
     const r = await db.supplier.create({ data: { name, place: s.place.trim(), gstin: s.gstin.trim() } });
     revalidatePath('/purchase');
+    revalidateTag(MASTERS_TAG);
     return { ok: true, supplier: { id: r.id, name: r.name, place: r.place, gstin: r.gstin } };
   } catch (e: any) { return { ok: false, error: e?.message ?? 'Failed' }; }
 }
