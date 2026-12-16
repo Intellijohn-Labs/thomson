@@ -43,23 +43,22 @@ export async function getNavBill(kind: 'prev' | 'next', current?: number): Promi
   return no == null ? null : getBillByNo(no);
 }
 
-export async function saveBill(p: SavePayload): Promise<{ ok: true; billNo: number } | { ok: false; error: string }> {
+export async function saveBill(p: SavePayload): Promise<{ ok: true; billNo: number; bill: BillDTO } | { ok: false; error: string }> {
   try {
     if (!p.customerId) return { ok: false, error: 'Select a customer.' };
     const items = p.items.filter(i => i.qty > 0);
     const branches = p.branches.filter(b => b.branchId && b.qty > 0);
     if (!items.length) return { ok: false, error: 'Enter quantity for at least one feed item.' };
     const date = new Date(p.date + 'T00:00:00.000Z');
-    if (p.id) {
-      const prev = await db.cashBill.findUnique({ where: { id: p.id }, select: { date: true } });
-      const locked = await assertDayOpen(prev?.date, date); // a closed day cannot be edited
-      if (locked) return { ok: false, error: locked };
-    }
-
-    const [feeds, brs] = await Promise.all([
+    const [prev, feeds, brs] = await Promise.all([
+      p.id ? db.cashBill.findUnique({ where: { id: p.id }, select: { date: true } }) : Promise.resolve(null),
       db.feedItem.findMany({ where: { id: { in: items.map(i => i.feedItemId) } } }),
       db.branch.findMany({ where: { id: { in: branches.map(b => b.branchId) } } }),
     ]);
+    if (p.id) {
+      const locked = await assertDayOpen(prev?.date, date); // a closed day cannot be edited
+      if (locked) return { ok: false, error: locked };
+    }
     const itemRows = items.map(i => {
       const f = feeds.find(x => x.id === i.feedItemId)!;
       return { feedItemId: f.id, name: f.name, qty: i.qty, rate: i.rate, amount: r2(i.qty * i.rate) };
@@ -76,20 +75,20 @@ export async function saveBill(p: SavePayload): Promise<{ ok: true; billNo: numb
       date, customerId: p.customerId, remarks: p.remarks, totalQty, totalAmount, tcsRate: p.tcsRate, tcs, grandTotal,
       damagedQty: Math.max(0, Number(p.damagedQty) || 0), damagedRate: Math.max(0, Number(p.damagedRate) || 0),
     };
-    const billNo = await db.$transaction(async tx => {
+    const saved = await db.$transaction(async tx => {
       if (p.id) {
         await tx.cashBillItem.deleteMany({ where: { billId: p.id } });
         await tx.cashBillBranch.deleteMany({ where: { billId: p.id } });
-        const b = await tx.cashBill.update({ where: { id: p.id }, data: { ...data, items: { create: itemRows }, branches: { create: branchRows } } });
-        return b.billNo;
+        const b = await tx.cashBill.update({ where: { id: p.id }, data: { ...data, items: { create: itemRows }, branches: { create: branchRows } }, include: { items: { orderBy: { id: 'asc' } }, branches: { orderBy: { id: 'asc' } } } });
+        return b;
       }
       const max = await tx.cashBill.aggregate({ _max: { billNo: true } });
       const next = max._max.billNo ? max._max.billNo + 1 : FIRST_CASH_BILL_NO;
-      const b = await tx.cashBill.create({ data: { ...data, billNo: next, items: { create: itemRows }, branches: { create: branchRows } } });
-      return b.billNo;
+      const b = await tx.cashBill.create({ data: { ...data, billNo: next, items: { create: itemRows }, branches: { create: branchRows } }, include: { items: { orderBy: { id: 'asc' } }, branches: { orderBy: { id: 'asc' } } } });
+      return b;
     });
     revalidatePath('/cash-sales');
-    return { ok: true, billNo };
+    return { ok: true, billNo: saved.billNo, bill: toDTO(saved) };
   } catch (e: any) {
     return { ok: false, error: e?.message ?? 'Save failed' };
   }

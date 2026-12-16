@@ -50,22 +50,22 @@ export async function getNavBill(kind: 'prev' | 'next', current?: number): Promi
   return no == null ? null : getBillByNo(no);
 }
 
-export async function saveBill(p: SavePayload): Promise<{ ok: true; billNo: number } | { ok: false; error: string }> {
+export async function saveBill(p: SavePayload): Promise<{ ok: true; billNo: number; bill: BillDTO } | { ok: false; error: string }> {
   try {
     if (!p.customerId) return { ok: false, error: 'Select a customer.' };
     const items = p.items.filter(i => i.qty > 0);
     const branches = p.branches.filter(b => b.branchId && b.qty > 0);
     if (!items.length) return { ok: false, error: 'Enter quantity for at least one feed item.' };
-    if (p.id) { // a bill on a closed day cannot be edited (Tally status actions are not affected)
-      const prev = await db.bill.findUnique({ where: { id: p.id }, select: { date: true } });
-      const locked = await assertDayOpen(prev?.date, new Date(p.date + 'T00:00:00.000Z'));
-      if (locked) return { ok: false, error: locked };
-    }
-
-    const [feeds, brs] = await Promise.all([
+    // one parallel round: the existing bill (date + Tally status) and the feed/branch rows
+    const [prev, feeds, brs] = await Promise.all([
+      p.id ? db.bill.findUnique({ where: { id: p.id }, select: { date: true, tallyStatus: true } }) : Promise.resolve(null),
       db.feedItem.findMany({ where: { id: { in: items.map(i => i.feedItemId) } } }),
       db.branch.findMany({ where: { id: { in: branches.map(b => b.branchId) } } }),
     ]);
+    if (p.id) { // a bill on a closed day cannot be edited (Tally status actions are not affected)
+      const locked = await assertDayOpen(prev?.date, new Date(p.date + 'T00:00:00.000Z'));
+      if (locked) return { ok: false, error: locked };
+    }
 
     const itemRows = items.map(i => {
       const f = feeds.find(x => x.id === i.feedItemId)!;
@@ -85,9 +85,8 @@ export async function saveBill(p: SavePayload): Promise<{ ok: true; billNo: numb
       damagedQty: Math.max(0, Number(p.damagedQty) || 0), damagedRate: Math.max(0, Number(p.damagedRate) || 0), // stored only; not in totals
     };
 
-    const billNo = await db.$transaction(async tx => {
+    const saved = await db.$transaction(async tx => {
       if (p.id) {
-        const prev = await tx.bill.findUnique({ where: { id: p.id }, select: { tallyStatus: true } });
         // A bill that already reached Tally and is then edited must not silently look "Pending" again.
         const tallyStatus = prev?.tallyStatus === TS.synced ? TS.edited : prev?.tallyStatus ?? TS.pending;
         await tx.billItem.deleteMany({ where: { billId: p.id } });
@@ -95,18 +94,20 @@ export async function saveBill(p: SavePayload): Promise<{ ok: true; billNo: numb
         const b = await tx.bill.update({
           where: { id: p.id },
           data: { ...data, tallyStatus, items: { create: itemRows }, branches: { create: branchRows } },
+          include: { items: { orderBy: { id: 'asc' } }, branches: { orderBy: { id: 'asc' } } },
         });
-        return b.billNo;
+        return b;
       }
       const max = await tx.bill.aggregate({ _max: { billNo: true } });
       const next = max._max.billNo ? max._max.billNo + 1 : FIRST_BILL_NO;
       const b = await tx.bill.create({
         data: { ...data, billNo: next, items: { create: itemRows }, branches: { create: branchRows } },
+        include: { items: { orderBy: { id: 'asc' } }, branches: { orderBy: { id: 'asc' } } },
       });
-      return b.billNo;
+      return b;
     });
     revalidatePath('/bills');
-    return { ok: true, billNo };
+    return { ok: true, billNo: saved.billNo, bill: toDTO(saved) };
   } catch (e: any) {
     return { ok: false, error: e?.message ?? 'Save failed' };
   }

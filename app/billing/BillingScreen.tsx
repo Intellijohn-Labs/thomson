@@ -168,8 +168,7 @@ export default function BillingScreen(props: {
     });
     setBusy(false);
     if (!res.ok) { setMsg({ type: 'err', text: `The bill could not be saved. ${res.error}` }); return null; }
-    const b = await A.getBillByNo(res.billNo);
-    if (b) loadBill(b);
+    loadBill(res.bill); // the saved bill comes back with the save (no second round trip)
     setMsg({ type: 'ok', text: 'Bill saved.' });
     return res.billNo;
   }, [customerId, totalQty, matched, branchQty, billId, billNo, date, remarks, tcsRate, tcs, feedRows, rows, loadBill, status, damQty, damRate, A, ask]);
