@@ -26,26 +26,28 @@ export async function getNextSrNo(): Promise<number> {
  * Sold bags are the bill item quantities whose item name starts with the group name (Pre Starter / Starter / Finisher, any bag size).
  * "Damaged Feed" is not counted.
  */
-export async function getStock(): Promise<Record<Product, number>> {
+async function stockAndOpening(): Promise<{ stock: Record<Product, number>; opening: Record<Product, number> }> {
   const [open, bought, sold, soldCash] = await Promise.all([
     db.setting.findMany({ where: { key: { in: PRODUCTS.map(openingKey) } } }),
     db.purchaseItem.groupBy({ by: ['product'], _sum: { qty: true } }),
     db.billItem.groupBy({ by: ['name'], _sum: { qty: true } }),
     db.cashBillItem.groupBy({ by: ['name'], _sum: { qty: true } }),
   ]);
-  const out = { 'Pre Starter': 0, Starter: 0, Finisher: 0 } as Record<Product, number>;
-  for (const o of open) { const p = PRODUCTS.find(x => openingKey(x) === o.key); if (p) out[p] += Number(o.value) || 0; }
-  for (const b of bought) { const p = productOf(b.product); if (p) out[p] += b._sum.qty ?? 0; }
-  for (const s of [...sold, ...soldCash]) { const p = productOf(s.name); if (p) out[p] -= s._sum.qty ?? 0; }
-  return out;
+  const stock = { 'Pre Starter': 0, Starter: 0, Finisher: 0 } as Record<Product, number>;
+  const opening = { 'Pre Starter': 0, Starter: 0, Finisher: 0 } as Record<Product, number>;
+  for (const p of PRODUCTS) opening[p] = Number(open.find(r => r.key === openingKey(p))?.value) || 0;
+  for (const o of open) { const p = PRODUCTS.find(x => openingKey(x) === o.key); if (p) stock[p] += Number(o.value) || 0; }
+  for (const b of bought) { const p = productOf(b.product); if (p) stock[p] += b._sum.qty ?? 0; }
+  for (const s of [...sold, ...soldCash]) { const p = productOf(s.name); if (p) stock[p] -= s._sum.qty ?? 0; }
+  return { stock, opening };
 }
 
-export async function getOpeningStock(): Promise<Record<Product, number>> {
-  const rows = await db.setting.findMany({ where: { key: { in: PRODUCTS.map(openingKey) } } });
-  const out = { 'Pre Starter': 0, Starter: 0, Finisher: 0 } as Record<Product, number>;
-  for (const p of PRODUCTS) out[p] = Number(rows.find(r => r.key === openingKey(p))?.value) || 0;
-  return out;
-}
+export async function getStock(): Promise<Record<Product, number>> { return (await stockAndOpening()).stock; }
+
+export async function getOpeningStock(): Promise<Record<Product, number>> { return (await stockAndOpening()).opening; }
+
+/** Stock and opening stock together (one set of queries; used when the Purchase page opens). */
+export async function getStockAndOpening() { return stockAndOpening(); }
 
 export async function saveOpeningStock(v: Record<string, string>): Promise<{ ok: boolean; error?: string }> {
   try {
