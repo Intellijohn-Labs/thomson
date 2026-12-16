@@ -4,7 +4,7 @@ import { AUTH_COOKIE, authToken, safeEqual } from './lib/auth';
 // Every page and API needs the APP_PASSWORD login, except the login page itself.
 // AUTH_DISABLED=true: no login at all (only for a site that holds dummy data).
 // No APP_PASSWORD set: open while developing locally, but CLOSED (503) in production so a deployment can never be left unprotected.
-export async function middleware(req: NextRequest) {
+async function guard(req: NextRequest) {
   // The Tally connector utility calls these with TALLY_API_KEY (checked inside the routes), so the web login must never redirect them.
   const path = req.nextUrl.pathname;
   if (path.startsWith('/api/tally/pull/') || path === '/api/tally/ack') return NextResponse.next();
@@ -28,3 +28,13 @@ export async function middleware(req: NextRequest) {
 }
 
 export const config = { matcher: ['/((?!_next/static|_next/image|favicon.ico).*)'] };
+
+// Same login rules as above; for requests that pass, also tag them with an id and the route so lib/db.ts can print one timing line per request (see PERF lines).
+export async function middleware(req: NextRequest) {
+  const res = await guard(req);
+  if (res.headers.get('x-middleware-next') !== '1') return res;
+  const h = new Headers(req.headers);
+  h.set('x-rid', crypto.randomUUID());
+  h.set('x-route', req.nextUrl.pathname);
+  return NextResponse.next({ request: { headers: h } });
+}
