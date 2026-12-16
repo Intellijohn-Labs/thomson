@@ -53,6 +53,8 @@ model FeedItem {
   productCode    String?
   unit           String?        @default("BAGS")
   gstRate        Float?         @default(0)
+  active         Boolean        @default(true) // false = hidden from new bills; old bills keep showing it
+  rates          ItemRate[]
   billLines      BillItem[]
   cashBillLines  CashBillItem[]
 }
@@ -241,4 +243,30 @@ model PurchaseItem {
   rate       Float
   amount     Float
   @@index([purchaseId])
+}
+
+// Rates by date: a new bill uses the latest rate on or before its date (FeedItem.rate is the fallback). Bills keep their own saved rate.
+model ItemRate {
+  id         Int      @id @default(autoincrement())
+  feedItemId Int
+  feedItem   FeedItem @relation(fields: [feedItemId], references: [id], onDelete: Cascade)
+  date       DateTime
+  rate       Float
+  updatedAt  DateTime @default(now())
+
+  @@unique([feedItemId, date])
+}
+
+// History of rate changes shown in Rates & Bags.
+model RateLog {
+  id         Int      @id @default(autoincrement())
+  feedItemId Int
+  itemName   String
+  forDate    DateTime
+  oldRate    Float
+  newRate    Float
+  changedAt  DateTime @default(now())
+  changedBy  String   @default("")
+
+  @@index([changedAt])
 }

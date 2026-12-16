@@ -1,6 +1,7 @@
 'use client';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { num, r2, todayInput } from '../../lib/format';
+import { rateOn, type RateRow } from '../../lib/rates';
 import type { BillDTO, BranchDTO, CustomerDTO, FeedDTO } from '../../lib/types';
 import * as creditApi from '../actions';
 import * as cashApi from '../cash-actions';
@@ -27,14 +28,17 @@ const focusNav = (id: string) => {
 
 export default function BillingScreen(props: {
   customers: CustomerDTO[]; branches: BranchDTO[]; feeds: FeedDTO[]; nextBillNo: number; initialBill?: BillDTO | null;
-  cash?: boolean; // Cash Sales: same screen, own tables and bill numbers, never sent to Tally
+  rates?: RateRow[]; cash?: boolean; // Cash Sales: same screen, own tables and bill numbers, never sent to Tally
 }) {
   const { customers, branches, feeds } = props;
   const A = props.cash ? cashApi : creditApi;
   const st = useStatus(); // Yes (Y) / No (N) questions in the black status bar
   const ask = st.ask;
+  const rateTable = props.rates ?? [];
+  // new bills list only active items, with the rate in force on the bill date (an old bill keeps its own saved rate)
   const freshFeeds = useCallback(
-    (): FeedRow[] => feeds.map(f => ({ feedItemId: f.id, name: f.name, qty: '', rate: String(f.rate) })), [feeds]);
+    (d: string = todayInput()): FeedRow[] => feeds.filter(f => f.active !== false).map(f => ({ feedItemId: f.id, name: f.name, qty: '', rate: String(rateOn(f, props.rates ?? [], d)) })), [feeds, props.rates]);
+  const autoDate = useRef(todayInput()); // the date the rates on screen were last filled for
 
   const [billId, setBillId] = useState<number | undefined>();
   const [billNo, setBillNo] = useState(props.nextBillNo);
@@ -136,17 +140,18 @@ export default function BillingScreen(props: {
     });
     while (br.length < BRANCH_ROWS) br.push(blankBranch());
     setRows(br);
-    setFeedRows(feeds.map(f => {
+    autoDate.current = b.date;
+    setFeedRows(feeds.filter(f => f.active !== false || b.items.some(i => i.feedItemId === f.id)).map(f => {
       const it = b.items.find(i => i.feedItemId === f.id);
-      return { feedItemId: f.id, name: f.name, qty: it ? String(it.qty) : '', rate: String(it ? it.rate : f.rate) };
+      return { feedItemId: f.id, name: f.name, qty: it ? String(it.qty) : '', rate: String(it ? it.rate : rateOn(f, props.rates ?? [], b.date)) };
     }));
     setDamQty(b.damagedQty ? String(b.damagedQty) : ''); setDamRate(b.damagedRate ? String(b.damagedRate) : '');
     setRemarks(b.remarks); setTcsRate(String(b.tcsRate)); setTcsOverride(String(b.tcs)); setTcsPct(null); setMsg(null);
-  }, [customers, branches, feeds, A]);
+  }, [customers, branches, feeds, A, props.rates]);
 
   const newBill = useCallback(async () => {
     nb.current = null;
-    setBillNo(await A.getNextBillNo()); setBillId(undefined); setStatus(null); setDate(todayInput());
+    setBillNo(await A.getNextBillNo()); setBillId(undefined); setStatus(null); setDate(todayInput()); autoDate.current = todayInput();
     setCustomerId(null); setCustQuery(''); setRows(blankRows()); setFeedRows(freshFeeds());
     setDamQty(''); setDamRate(''); setRemarks(''); setTcsRate('0'); setTcsOverride(null); setTcsPct(null); setMsg(null);
     focusAfter('customer');
@@ -163,6 +168,16 @@ export default function BillingScreen(props: {
     }
     loadBill(b);
   };
+
+  // New bill, date changed: items whose rate was still the automatic one switch to the rate in force on the new date (typed rates are kept)
+  useEffect(() => {
+    if (billId || date === autoDate.current) return;
+    const old = autoDate.current; autoDate.current = date;
+    setFeedRows(rs => rs.map(r => {
+      const f = feeds.find(x => x.id === r.feedItemId);
+      return f && r.rate === String(rateOn(f, rateTable, old)) ? { ...r, rate: String(rateOn(f, rateTable, date)) } : r;
+    }));
+  }, [date]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => { if (props.initialBill) loadBill(props.initialBill); }, []); // eslint-disable-line react-hooks/exhaustive-deps
 

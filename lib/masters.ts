@@ -19,3 +19,6 @@ export const getCustomerNames = unstable_cache(
 
 // suppliers (Purchase screen); addSupplier clears the masters tag
 export const getSuppliers = unstable_cache(() => db.supplier.findMany({ orderBy: { name: 'asc' } }), ['suppliers-by-name'], opt);
+
+// dated rates (Rates & Bags); saving rates clears the masters tag
+export const getRateTable = unstable_cache(async () => (await db.itemRate.findMany()).map(r => ({ feedItemId: r.feedItemId, date: r.date.toISOString().slice(0, 10), rate: r.rate })), ['item-rates'], opt);

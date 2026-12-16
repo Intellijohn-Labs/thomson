@@ -7,7 +7,7 @@ import { useStatus } from './ui/kit';
 type Item = { label: string; href?: string; hint?: string; action?: 'print' | 'logout' | 'refresh' | 'backup'; disabled?: boolean; needsClosedDay?: boolean; children?: Item[] } | 'sep';
 
 // Screens that are already built. Any other menu target opens the "not built yet" window instead of failing.
-const BUILT = new Set(['/billing', '/bills', '/receipts', '/admin', '/cash-sales', '/purchase', '/agency', '/day']);
+const BUILT = new Set(['/billing', '/bills', '/receipts', '/admin', '/cash-sales', '/purchase', '/agency', '/day', '/rates']);
 const target = (it: { label: string; href?: string }) => {
   const h = it.href ?? '';
   const base = h.split('?')[0];
@@ -21,6 +21,7 @@ const SPLIT = (group: string, kind: 'cash' | 'credit'): Item => ({
 const MENUS: { label: string; items: Item[] }[] = [
   { label: 'File', items: [
     { label: 'Agency Address', href: '/agency' },
+    { label: 'Rates & Bags', href: '/rates' },
     { label: 'Backup', href: '/api/backup', action: 'backup' },
     { label: 'Refresh', action: 'refresh' },
     'sep',
@@ -77,7 +78,7 @@ const FKEYS: Record<string, [string, string]> = {
 };
 const ALL_ITEMS = (items: Item[]): Item[] => items.flatMap(i => (i === 'sep' ? [] : i.children ? [i, ...ALL_ITEMS(i.children)] : [i]));
 
-export default function MenuBar({ company }: { company: string }) {
+export default function MenuBar({ company, authOn = true }: { company: string; authOn?: boolean }) {
   const router = useRouter();
   const path = usePathname();
   const [open, setOpen] = useState<string | null>(null);
@@ -241,7 +242,11 @@ export default function MenuBar({ company }: { company: string }) {
               )}
             </div>
           ))}
+          <button type="button" data-top="Rates" onClick={() => { closeAll(); run({ label: 'Rates & Bags', href: '/rates' }); }}
+            className="flex h-9 items-center rounded-md px-3 text-sm font-medium text-slate-700 transition-colors hover:bg-slate-100">Rates</button>
         </nav>
+        {authOn && <button type="button" onClick={() => run({ label: 'Logout', action: 'logout' })} aria-label="Log out"
+          className="ml-auto hidden h-9 items-center gap-1.5 rounded-md border border-slate-300 px-3 text-sm font-medium text-slate-700 hover:bg-slate-100 md:flex">Logout</button>}
       </div>
       {drawer && (
         <div className="fixed inset-x-0 bottom-0 top-14 z-50 md:hidden" role="dialog" aria-label="Menu">
@@ -256,6 +261,8 @@ export default function MenuBar({ company }: { company: string }) {
                       className={`flex min-h-[44px] w-full items-center px-4 text-left text-sm ${off(it) ? 'text-slate-300' : 'text-slate-700 active:bg-brand-50'}`}>{it.label}</button>])}
               </div>
             ))}
+            {authOn && <div className="border-t border-slate-100 px-2 pt-2"><button type="button" onClick={() => run({ label: 'Logout', action: 'logout' })}
+              className="flex min-h-[44px] w-full items-center px-2 text-left text-sm font-medium text-red-700 active:bg-red-50">Logout</button></div>}
           </div>
         </div>
       )}
