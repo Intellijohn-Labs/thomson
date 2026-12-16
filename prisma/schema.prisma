@@ -78,6 +78,9 @@ model Bill {
   updatedAt     DateTime     @updatedAt
   items         BillItem[]
   branches      BillBranch[]
+  @@index([date])
+  @@index([customerId])
+  @@index([tallyStatus])
 }
 
 model BillItem {
@@ -91,6 +94,7 @@ model BillItem {
   qty            Float
   rate           Float
   amount         Float
+  @@index([billId])
 }
 
 model BillBranch {
@@ -104,6 +108,7 @@ model BillBranch {
   place       String  @default("")
   tallyLedger String  @default("")
   qty         Float
+  @@index([billId])
 }
 
 model Receipt {
@@ -124,6 +129,8 @@ model Receipt {
   syncedAt       DateTime?
   createdAt      DateTime            @default(now())
   allocations    ReceiptAllocation[]
+  @@index([date])
+  @@index([customerId])
 }
 
 // One receipt can settle several bills. Sum of allocations must equal Receipt.amount (enforced in code).
@@ -133,6 +140,7 @@ model ReceiptAllocation {
   receipt       Receipt @relation(fields: [receiptId], references: [id], onDelete: Cascade)
   billReference String
   amount        Float
+  @@index([receiptId])
 }
 
 // Editable key/value settings (Tally export values). Empty means "not set yet".
@@ -160,6 +168,8 @@ model CashBill {
   updatedAt   DateTime         @updatedAt
   items       CashBillItem[]
   branches    CashBillBranch[]
+  @@index([date])
+  @@index([customerId])
 }
 
 model CashBillItem {
@@ -172,6 +182,7 @@ model CashBillItem {
   qty        Float
   rate       Float
   amount     Float
+  @@index([billId])
 }
 
 model CashBillBranch {
@@ -184,6 +195,7 @@ model CashBillBranch {
   name     String
   place    String   @default("")
   qty      Float
+  @@index([billId])
 }
 
 // Days closed with File > Day Sales Closing: bills of these days cannot be edited or deleted (Tally status actions still work).
@@ -200,6 +212,7 @@ model Supplier {
   place     String     @default("")
   gstin     String     @default("")
   purchases Purchase[]
+  @@index([name])
 }
 
 model Purchase {
@@ -215,6 +228,8 @@ model Purchase {
   remarks    String         @default("")
   createdAt  DateTime       @default(now())
   items      PurchaseItem[]
+  @@index([date])
+  @@index([supplierId])
 }
 
 model PurchaseItem {
@@ -225,4 +240,5 @@ model PurchaseItem {
   qty        Float
   rate       Float
   amount     Float
+  @@index([purchaseId])
 }
