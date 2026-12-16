@@ -10,7 +10,7 @@ import { AUTH_CFG_TAG, addUser, checkLogin, checkRegCode, registrationOpen } fro
 const misses = new Map<string, { n: number; first: number }>();
 async function visitor() { const h = await headers(); return (h.get('x-forwarded-for') ?? h.get('x-real-ip') ?? 'local').split(',')[0].trim(); }
 
-export async function login(_prev: { error: string; name: string; to?: string } | null, form: FormData): Promise<{ error: string; name: string; to?: string }> {
+export async function login(_prev: { error: string; name: string; to?: string; created?: boolean } | null, form: FormData): Promise<{ error: string; name: string; to?: string; created?: boolean }> {
   const typed = String(form.get('name') ?? ''); // returned with an error so the Name box is not emptied
   const next = String(form.get('next') ?? '');
   const to = next.startsWith('/') && !next.startsWith('//') && !next.startsWith('/login') ? next : '/billing';
@@ -38,7 +38,7 @@ export async function logout() {
 }
 
 /** "Create Account" on the login window: needs the Admin Registration Code (ADMIN_REG_CODE, or one saved in Manage Users). Closed until a code exists. */
-export async function register(_prev: { error: string; name: string; to?: string } | null, form: FormData): Promise<{ error: string; name: string; to?: string }> {
+export async function register(_prev: { error: string; name: string; to?: string; created?: boolean } | null, form: FormData): Promise<{ error: string; name: string; to?: string; created?: boolean }> {
   const name = String(form.get('name') ?? '').trim();
   const pw = String(form.get('password') ?? ''), again = String(form.get('again') ?? ''), code = String(form.get('code') ?? '');
   const fail = (error: string) => ({ error, name });
@@ -60,6 +60,5 @@ export async function register(_prev: { error: string; name: string; to?: string
   if (err) return fail(err);
   misses.delete(who);
   revalidateTag(AUTH_CFG_TAG);
-  (await cookies()).set(AUTH_COOKIE, await signSession(name), { httpOnly: true, sameSite: 'lax', secure: process.env.NODE_ENV === 'production', path: '/', maxAge: 60 * 60 * 24 * 30 });
-  return { error: '', name, to: '/billing' };
+  return { error: '', name, created: true }; // no cookie: the person must now sign in
 }
