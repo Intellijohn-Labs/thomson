@@ -10,7 +10,7 @@ Do these in order. Take your time. Nothing here needs a developer except step 1.
 5. If something is wrong: `scripts/real-rollback.sql` removes only the new things, then restore from the backup if needed (see RUNBOOK.md).
 
 ## 2. First login
-1. Open the site. There is no ready-made login. On the login page use the **Create Account** tab: choose your login name and a password (at least 8 characters), and type the Admin Registration Code `THOMSON-ADMIN`. This code is always accepted.
+1. Open the site. There is no ready-made login. On the login page use the **Create Account** tab: enter your Email ID (for example `name@thomsonagencies.in`) and choose a password (at least 8 characters), and type the Admin Registration Code `THOMSON-ADMIN`. This code is always accepted.
 2. Staff can create their own account the same way, or you add them under **File > Manage Users**. **Security note:** `THOMSON-ADMIN` is written in the public code, so anyone who finds the site address and knows it can create an account. Keep the site address private, or ask the developer to remove the built-in code once your accounts exist.
 3. Use the **Logout** button (top right) when you leave the counter.
 

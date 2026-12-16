@@ -39,7 +39,7 @@ export default function UsersClient({ users, me, regSource }: { users: { name: s
         </Card>
         <Card title="Add a staff account">
           <div className="grid gap-3 sm:grid-cols-2">
-            <Field label="Login name" className="sm:col-span-2"><TextIn aria-label="Login name" autoComplete="off" value={f.name} onChange={e => setF({ ...f, name: e.target.value })} /></Field>
+            <Field label="Email ID" className="sm:col-span-2"><TextIn type="email" placeholder="name@thomsonagencies.in" aria-label="Email ID" autoComplete="email" value={f.name} onChange={e => setF({ ...f, name: e.target.value })} /></Field>
             <Field label="Password" hint="At least 8 characters."><PassIn  aria-label="Password" autoComplete="new-password" value={f.pw} onChange={e => setF({ ...f, pw: e.target.value })} /></Field>
             <Field label="Confirm password"><PassIn  aria-label="Confirm password" autoComplete="new-password" value={f.again} onChange={e => setF({ ...f, again: e.target.value })} /></Field>
           </div>

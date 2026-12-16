@@ -24,6 +24,12 @@ async function verifyHash(pw: string, stored: string): Promise<boolean> {
 
 /* ---- accounts: a JSON list in the Setting table (key auth.users), so no database change is needed ---- */
 export type User = { name: string; hash: string; createdAt: string };
+export const EMAIL_ERR = 'Please enter a valid email address.';
+/** The login is an Email ID: trimmed, lower-cased, and it must look like name@domain.tld. Returns null when it does not. */
+export function normalizeEmail(s: string): string | null {
+  const e = String(s ?? '').trim().toLowerCase();
+  return e.length <= 254 && /^[^\s@,;:<>()\[\]"\\]+@[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+$/.test(e) ? e : null;
+}
 const same = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
 
 async function readUsers(): Promise<User[]> {
@@ -41,15 +47,18 @@ async function writeUsers(list: User[]) {
 /** Checks a login. Returns the user name, or null when wrong (and always null while no account exists). */
 export async function checkLogin(name: string, password: string): Promise<{ user: string } | null> {
   const users = await readUsers();
-  const u = users.find(x => same(x.name, name));
+  const email = normalizeEmail(name) ?? name;
+  const u = users.find(x => same(x.name, email));
   if (!u) { await run(password, Buffer.alloc(16)); return null; } // similar timing either way
   return (await verifyHash(password, u.hash)) ? { user: u.name } : null;
 }
 
-export async function addUser(name: string, password: string): Promise<string | null> {
+export async function addUser(email: string, password: string): Promise<string | null> {
+  const name = normalizeEmail(email);
+  if (!name) return EMAIL_ERR;
   const users = await readUsers();
-  if (users.some(u => same(u.name, name))) return 'That login name is already used.';
-  users.push({ name: name.trim(), hash: await hashPassword(password), createdAt: new Date().toISOString() });
+  if (users.some(u => same(u.name, name))) return 'That email address already has an account.';
+  users.push({ name, hash: await hashPassword(password), createdAt: new Date().toISOString() });
   await writeUsers(users);
   return null;
 }

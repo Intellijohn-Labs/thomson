@@ -1,7 +1,7 @@
 # User guide for billing staff
 
 ## Logging in
-Open the site, type your login name and password, press Enter. Press **Logout** (top right) when you leave.
+Open the site, type your Email ID and password, press Enter. Press **Logout** (top right) when you leave.
 
 ## The screens (top menu or keys)
 | Key | Screen |

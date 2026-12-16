@@ -42,7 +42,7 @@ export default function LoginForm({ next, company, canRegister, noAccounts }: { 
   const busy = lPending || rPending;
   const router = useRouter();
   const [leaving, setLeaving] = useState(false);
-  const [made, setMade] = useState<string | null>(null); // login name just created: back to Sign In with it filled in
+  const [made, setMade] = useState<string | null>(null); // email just created: back to Sign In with it filled in
   const createdName = rs?.created ? rs.name : null;
   useEffect(() => { if (createdName) { setMade(createdName); setTab('login'); } }, [createdName, rs]);
   const hen0 = useRef<HTMLDivElement>(null);
@@ -99,8 +99,8 @@ export default function LoginForm({ next, company, canRegister, noAccounts }: { 
           <form action={lAction} className="space-y-4 p-5">
             <input type="hidden" name="next" value={next} />
             {made && <p role="status" className="rounded-md border border-green-300 bg-green-100 px-3 py-2 text-sm font-semibold text-green-900">Account created successfully! Please sign in.</p>}
-            <label className="block"><span className={lab}>Login name</span>
-              <input className="inp" name="name" defaultValue={ls?.name ?? made ?? ''} key={`${ls?.name ?? ''}|${made ?? ''}`} aria-label="Login name" autoFocus={!made} autoComplete="username" autoCapitalize="none" /></label>
+            <label className="block"><span className={lab}>Email ID</span>
+              <input className="inp" name="name" defaultValue={ls?.name ?? made ?? ''} key={`${ls?.name ?? ''}|${made ?? ''}`} type="email" placeholder="name@thomsonagencies.in" aria-label="Email ID" autoFocus={!made} autoComplete="email" autoCapitalize="none" spellCheck={false} /></label>
             <label className="block"><span className={lab}>Password</span>
               <PassIn name="password" aria-label="Password" autoComplete="current-password" autoFocus={!!made} /></label>
             <button type="submit" disabled={lPending} className="lg-btn"><span className="inline-flex items-center justify-center gap-2">{lPending ? <><Spinner />Checking...</> : <><Icon name="check" />Sign In</>}</span></button>
@@ -110,8 +110,8 @@ export default function LoginForm({ next, company, canRegister, noAccounts }: { 
         ) : (
           <form action={rAction} className="space-y-3 p-5">
             {noAccounts && <p className="rounded-md bg-amber-100 px-3 py-2 text-sm text-amber-900">No account exists yet. Create the first account to start.</p>}
-            <label className="block"><span className={lab}>Login name</span>
-              <input className="inp" name="name" defaultValue={rs?.name ?? ''} key={rs?.name ?? ''} aria-label="New login name" autoComplete="username" autoCapitalize="none" /></label>
+            <label className="block"><span className={lab}>Email ID</span>
+              <input className="inp" name="name" defaultValue={rs?.name ?? ''} key={rs?.name ?? ''} type="email" placeholder="name@thomsonagencies.in" aria-label="Email ID" autoComplete="email" autoCapitalize="none" spellCheck={false} /></label>
             <label className="block"><span className={lab}>Password</span>
               <PassIn name="password" aria-label="New password" autoComplete="new-password" /></label>
             <label className="block"><span className={lab}>Confirm password</span>
