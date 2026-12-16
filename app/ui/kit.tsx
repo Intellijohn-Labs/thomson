@@ -90,6 +90,18 @@ export const Field = ({ label, hint, className = '', children }: { label: React.
 export const TextIn = React.forwardRef<HTMLInputElement, React.InputHTMLAttributes<HTMLInputElement> & { num?: boolean }>(function TextIn({ num, className = '', ...rest }, ref) {
   return <input ref={ref} data-f="" autoComplete="off" className={`inp ${num ? 'num' : ''} ${className}`} onFocus={e => e.currentTarget.select()} {...rest} />;
 });
+/** Password box with a Show/Hide eye button inside its right edge (the button never submits the form). */
+export const PassIn = React.forwardRef<HTMLInputElement, Omit<React.InputHTMLAttributes<HTMLInputElement>, 'type'>>(function PassIn({ className = '', ...rest }, ref) {
+  const [show, setShow] = React.useState(false);
+  return (
+    <span className="pw-wrap">
+      <input ref={ref} data-f="" autoComplete="off" className={`inp pw-in ${className}`} onFocus={e => e.currentTarget.select()} {...rest} type={show ? 'text' : 'password'} />
+      <button type="button" className="pw-eye" aria-label={show ? 'Hide password' : 'Show password'} aria-pressed={show} title={show ? 'Hide password' : 'Show password'} onClick={() => setShow(v => !v)}>
+        {show ? <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="h-5 w-5" aria-hidden="true"><path d="M17.94 17.94A10.5 10.5 0 0 1 12 20C5 20 1 12 1 12a18.6 18.6 0 0 1 5.06-5.94M9.9 4.24A9.8 9.8 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19M14.12 14.12A3 3 0 1 1 9.88 9.88M1 1l22 22" /></svg> : <Icon name="eye" className="h-5 w-5" />}
+      </button>
+    </span>
+  );
+});
 export const SelectIn = ({ className = '', children, ...rest }: React.SelectHTMLAttributes<HTMLSelectElement>) => (
   <select data-f="" className={`inp ${className}`} {...rest}>{children}</select>
 );

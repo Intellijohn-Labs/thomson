@@ -1,6 +1,6 @@
 'use client';
 import { useActionState, useState } from 'react';
-import { Icon, Spinner, Toast } from '../ui/kit';
+import { Icon, PassIn, Spinner, Toast } from '../ui/kit';
 import { login, register } from './actions';
 
 const lab = 'mb-1 block text-sm font-medium text-slate-700';
@@ -49,7 +49,7 @@ export default function LoginForm({ next, company, canRegister, noAccounts }: { 
             <label className="block"><span className={lab}>Login name</span>
               <input className="inp" name="name" defaultValue={ls?.name ?? ''} key={ls?.name ?? ''} aria-label="Login name" autoFocus autoComplete="username" autoCapitalize="none" /></label>
             <label className="block"><span className={lab}>Password</span>
-              <input className="inp" name="password" type="password" aria-label="Password" autoComplete="current-password" /></label>
+              <PassIn name="password" aria-label="Password" autoComplete="current-password" /></label>
             <button type="submit" disabled={lPending} className="lg-btn"><span className="inline-flex items-center justify-center gap-2">{lPending ? <><Spinner />Checking...</> : <><Icon name="check" />Sign In</>}</span></button>
           </form>
         ) : !canRegister ? (
@@ -60,11 +60,11 @@ export default function LoginForm({ next, company, canRegister, noAccounts }: { 
             <label className="block"><span className={lab}>Login name</span>
               <input className="inp" name="name" defaultValue={rs?.name ?? ''} key={rs?.name ?? ''} aria-label="New login name" autoComplete="username" autoCapitalize="none" /></label>
             <label className="block"><span className={lab}>Password</span>
-              <input className="inp" name="password" type="password" aria-label="New password" autoComplete="new-password" /></label>
+              <PassIn name="password" aria-label="New password" autoComplete="new-password" /></label>
             <label className="block"><span className={lab}>Confirm password</span>
-              <input className="inp" name="again" type="password" aria-label="Confirm password" autoComplete="new-password" /></label>
+              <PassIn name="again" aria-label="Confirm password" autoComplete="new-password" /></label>
             <label className="block"><span className={lab}>Admin Registration Code</span>
-              <input className="inp" name="code" type="password" aria-label="Admin Registration Code" autoComplete="off" /></label>
+              <PassIn name="code" aria-label="Admin Registration Code" autoComplete="off" /></label>
             <button type="submit" disabled={rPending} className="lg-btn"><span className="inline-flex items-center justify-center gap-2">{rPending ? <><Spinner />Creating...</> : 'Create Account'}</span></button>
           </form>
         )}

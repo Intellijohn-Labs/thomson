@@ -102,3 +102,11 @@ header nav button { transition: background-color 120ms ease, color 120ms ease; }
 .lg-btn:disabled { opacity: .75; }
 .lg-btn:focus-visible { outline: 3px solid #F59E0B; outline-offset: 2px; }
 @media (prefers-reduced-motion: reduce) { .lg-grain { display: none; } }
+
+/* Show/Hide password eye, inside the right edge of the box */
+.pw-wrap { position: relative; display: block; }
+.pw-in { padding-right: 2.5rem; }
+.pw-eye { position: absolute; top: 50%; right: .25rem; transform: translateY(-50%); display: inline-flex; align-items: center; justify-content: center; width: 2rem; height: 2rem; border-radius: .375rem; color: #166534; background: transparent; transition: background-color 140ms ease, color 140ms ease; }
+.pw-eye:hover { background: rgba(245, 158, 11, .2); color: #14532D; }
+.pw-eye[aria-pressed="true"] { color: #B45309; }
+.pw-eye:focus-visible { outline: 2px solid #F59E0B; outline-offset: 1px; }

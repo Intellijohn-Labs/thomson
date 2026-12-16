@@ -2,7 +2,7 @@
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { addStaff, removeStaff, saveRegistrationCode } from './actions';
-import { Btn, Card, Field, Page, TextIn, useStatus } from '../ui/kit';
+import { Btn, Card, Field, Page, PassIn, TextIn, useStatus } from '../ui/kit';
 
 export default function UsersClient({ users, me, regSource }: { users: { name: string; createdAt: string }[]; me: string; regSource: string }) {
   const router = useRouter();
@@ -40,8 +40,8 @@ export default function UsersClient({ users, me, regSource }: { users: { name: s
         <Card title="Add a staff account">
           <div className="grid gap-3 sm:grid-cols-2">
             <Field label="Login name" className="sm:col-span-2"><TextIn aria-label="Login name" autoComplete="off" value={f.name} onChange={e => setF({ ...f, name: e.target.value })} /></Field>
-            <Field label="Password" hint="At least 8 characters."><TextIn type="password" aria-label="Password" autoComplete="new-password" value={f.pw} onChange={e => setF({ ...f, pw: e.target.value })} /></Field>
-            <Field label="Confirm password"><TextIn type="password" aria-label="Confirm password" autoComplete="new-password" value={f.again} onChange={e => setF({ ...f, again: e.target.value })} /></Field>
+            <Field label="Password" hint="At least 8 characters."><PassIn  aria-label="Password" autoComplete="new-password" value={f.pw} onChange={e => setF({ ...f, pw: e.target.value })} /></Field>
+            <Field label="Confirm password"><PassIn  aria-label="Confirm password" autoComplete="new-password" value={f.again} onChange={e => setF({ ...f, again: e.target.value })} /></Field>
           </div>
           <p className="mt-3 text-xs text-slate-500">Every account can use the whole app, create and remove accounts. Rate changes are logged with the account name.</p>
         </Card>
