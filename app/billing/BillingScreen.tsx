@@ -491,7 +491,7 @@ export default function BillingScreen(props: {
                     onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); focusNav('save'); } }} /></label>
                 <div className="w-full rounded-lg sm:w-auto sm:min-w-[14rem] bg-brand-50 px-5 py-3 text-right ring-1 ring-brand/20">
                   <div className="text-xs font-semibold uppercase tracking-wide text-brand">Grand Total</div>
-                  <div className="text-3xl font-extrabold tabular-nums text-slate-900">{grandTotal ? amt(grandTotal) : '0.00'}</div>
+                  <div key={grandTotal} className="total-flash rounded text-3xl font-extrabold tabular-nums text-slate-900">{grandTotal ? amt(grandTotal) : '0.00'}</div>
                 </div>
               </div>
             </Card>

@@ -166,7 +166,7 @@ export function useStatus(hint?: { type: 'ok' | 'err' | 'warn'; text: string } |
     return () => window.removeEventListener('keydown', h, true);
   }, [q, answer]);
   const bar = q
-    ? <div role="alertdialog" className="fixed bottom-4 left-1/2 z-50 flex max-w-[92vw] sm:bottom-[72px] -translate-x-1/2 items-center gap-3 rounded-md bg-slate-900 px-4 py-2 text-sm font-medium text-white shadow-lg">
+    ? <div role="alertdialog" className="bar-in fixed bottom-4 left-1/2 z-50 flex max-w-[92vw] sm:bottom-[72px] -translate-x-1/2 items-center gap-3 rounded-md bg-slate-900 px-4 py-2 text-sm font-medium text-white shadow-lg">
         <span>{q.text}</span>
         <button className="rounded bg-white px-2.5 py-1 text-xs font-semibold text-slate-900" autoFocus onClick={() => answer(true)}>Yes (Y)</button>
         <button className="rounded bg-slate-700 px-2.5 py-1 text-xs font-semibold text-white" onClick={() => answer(false)}>No (N)</button>
