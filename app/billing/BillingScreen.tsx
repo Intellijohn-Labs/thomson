@@ -123,7 +123,10 @@ export default function BillingScreen(props: {
   const loadBill = useCallback((b: BillDTO) => {
     nb.current = null;
     const no = b.billNo;
-    A.getNeighbors(no).then(r => { nb.current = { no, at: Date.now(), ...r }; }).catch(() => {});
+    // only once the browser is idle (the bill is already on screen), never competing with what the user is doing
+    const idle = (window as any).requestIdleCallback as undefined | ((f: () => void, o?: { timeout: number }) => void);
+    const start = () => { A.getNeighbors(no).then(r => { nb.current = { no, at: Date.now(), ...r }; }).catch(() => {}); };
+    if (idle) idle(start, { timeout: 3000 }); else setTimeout(start, 1000);
     setBillId(b.id); setBillNo(b.billNo); setStatus(b.tallyStatus); setDate(b.date);
     setCustomerId(b.customerId);
     setCustQuery(customers.find(c => c.id === b.customerId)?.name ?? '');
