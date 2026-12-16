@@ -13,7 +13,7 @@ function Invoice({ b, s, layout }: { b: PrintBill; s: PrintSettings; layout: 'wi
   const items = b.items.filter(i => i.qty > 0);
   const branches = b.branches.filter(x => x.qty > 0);
   const addr = [b.customer.address, b.customer.place].filter(Boolean).join(', ');
-  const co = b.company ?? COMPANY;
+  const co: { name: string; short: string; outlet?: string; address: string; gstin: string; phone: string } = b.company ?? COMPANY;
 
   if (layout === 'thermal') {
     const dash = <div className="my-1.5 border-t border-dashed border-black" />;
@@ -57,7 +57,7 @@ function Invoice({ b, s, layout }: { b: PrintBill; s: PrintSettings; layout: 'wi
       <div className="flex items-start justify-between gap-6 border-b-2 border-black pb-2">
         <div>
           <div className="text-[1.35em] font-extrabold leading-tight">{co.name}</div>
-          <div className="text-[0.85em]">{co.address}</div>
+          <div className="text-[0.85em]">{co.outlet && `${co.outlet} · `}{co.address}</div>
           {s.showGstin && co.gstin && <div className="text-[0.85em]">GSTIN: {co.gstin}</div>}
         </div>
         <div className="text-right">

@@ -5,7 +5,7 @@ import type { BillDTO, SavePayload } from '../lib/types';
 import { revalidatePath, revalidateTag } from 'next/cache';
 import { MASTERS_TAG, getFeeds, getBranchesByName } from '../lib/masters';
 import { assertDayOpen } from '../lib/closedDays';
-import { getCompany } from '../lib/agency';
+import { getCompany, AGENCY_TAG, HEADING_KEYS } from '../lib/agency';
 import { TS } from '../lib/tallyStatus';
 
 const FIRST_BILL_NO = 14738;
@@ -197,10 +197,14 @@ export async function getPrintBill(billNo: number) {
 export async function saveTallySettings(values: Record<string, string>): Promise<{ ok: boolean; error?: string }> {
   const allowed = ['integrationId', 'tallyName', 'godown', 'branch', 'salesEndpoint', 'receiptEndpoint'];
   try {
-    for (const key of allowed) {
-      const value = String(values[key] ?? '').trim();
-      await db.setting.upsert({ where: { key }, update: { value }, create: { key, value } });
-    }
+    // Tally values, then the optional heading details ("as in Tally": new Setting rows used only for printed headings and
+    // reports, never in Tally output). All written together in one transaction.
+    const pairs: [string, string][] = [
+      ...allowed.map((k): [string, string] => [k, String(values[k] ?? '').trim()]),
+      ...HEADING_KEYS.map((k): [string, string] => [`agency.${k}`, String(values[`agency.${k}`] ?? '').trim()]),
+    ];
+    await db.$transaction(pairs.map(([key, value]) => db.setting.upsert({ where: { key }, update: { value }, create: { key, value } })));
+    revalidateTag(AGENCY_TAG); revalidatePath('/', 'layout');
     revalidatePath('/admin');
     return { ok: true };
   } catch (e: any) { return { ok: false, error: e?.message ?? 'Failed' }; }

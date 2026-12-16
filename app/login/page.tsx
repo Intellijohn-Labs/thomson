@@ -1,8 +1,9 @@
 import LoginForm from './LoginForm';
+import { getCompany } from '../../lib/agency';
 
 export const dynamic = 'force-dynamic';
 
 export default async function LoginPage({ searchParams }: { searchParams: Promise<{ next?: string }> }) {
   const { next } = await searchParams;
-  return <LoginForm next={next ?? ''} />;
+  return <LoginForm next={next ?? ''} company={(await getCompany()).short} />;
 }

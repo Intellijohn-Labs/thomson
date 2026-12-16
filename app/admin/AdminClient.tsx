@@ -95,16 +95,19 @@ function Master({ title, model, cols, rows, blank, customers }: {
   );
 }
 
-function TallySettingsForm({ initial }: { initial: TallySettings }) {
+const HEADING_FIELDS: { key: string; label: string }[] = [{ key: 'address', label: 'Address' }, { key: 'place', label: 'Place' }, { key: 'pin', label: 'PIN' }, { key: 'phone', label: 'Phone' }, { key: 'gstin', label: 'GSTIN' }];
+
+function TallySettingsForm({ initial, heading }: { initial: TallySettings; heading: Record<string, string> }) {
   const router = useRouter();
   const [v, setV] = useState(initial);
+  const [h, setH] = useState(heading);
   const [pending, start] = useTransition();
   const st = useStatus();
   const miss = (t: 'sales' | 'receipt') => missingSettings(t, v);
   const badge = (d: (typeof SETTING_DEFS)[number]) =>
     v[d.key].trim() ? 'set' : d.needed.startsWith('push') ? 'needed to send directly' : d.needed === 'sales' ? 'needed to send bills' : 'needed to send receipts';
   const save = () => start(async () => {
-    const r = await saveTallySettings(v); st.say(r.ok ? 'ok' : 'err', r.ok ? 'Saved.' : r.error ?? 'Failed'); router.refresh();
+    const r = await saveTallySettings({ ...v, ...Object.fromEntries(HEADING_FIELDS.map(f => [`agency.${f.key}`, h[f.key] ?? ''])) }); st.say(r.ok ? 'ok' : 'err', r.ok ? 'Saved.' : r.error ?? 'Failed'); router.refresh();
   });
   const actions = (
     <>
@@ -125,9 +128,18 @@ function TallySettingsForm({ initial }: { initial: TallySettings }) {
             </Field>
           ))}
         </div>
+        {!v.tallyName.trim() && <p className="mt-4 rounded-md bg-orange-50 px-3 py-2 text-sm text-orange-800">Tally name is still empty, so the top bar, login window and printed headings show the built-in name and address. Fill in the Tally name to use the Tally company name everywhere.</p>}
         <div className="mt-5 space-y-1 text-sm text-slate-700">
           <div>{`Bills: ${miss('sales').length ? `cannot be sent yet (missing ${miss('sales').join(', ')})` : 'ready to send'}`}</div>
           <div>{`Receipts: ${miss('receipt').length ? `cannot be sent yet (missing ${miss('receipt').join(', ')})` : 'ready to send'}`}</div>
+        </div>
+      </Card>
+      <Card title="Printed heading (as in Tally)" className="mt-4">
+        <p className="mb-3 text-sm text-slate-600">Optional. Used only for the heading of printed bills and reports. These are never sent to Tally. The agency name is the Tally name above, and the outlet names are the Godown and Branch above.</p>
+        <div className="grid gap-4 lg:grid-cols-2">
+          {HEADING_FIELDS.map(f => (
+            <Field key={f.key} label={f.label}><TextIn aria-label={f.label} value={h[f.key] ?? ''} onChange={e => setH({ ...h, [f.key]: e.target.value })} /></Field>
+          ))}
         </div>
       </Card>
       {st.bar}
@@ -135,9 +147,9 @@ function TallySettingsForm({ initial }: { initial: TallySettings }) {
   );
 }
 
-export default function AdminClient(p: { initialTab?: 'Customers' | 'CashCustomers' | 'Branches' | 'Items' | 'Tally'; settings: TallySettings; customers: CustomerDTO[]; cashCustomers: CustomerDTO[]; branches: BranchDTO[]; feeds: FeedDTO[] }) {
+export default function AdminClient(p: { initialTab?: 'Customers' | 'CashCustomers' | 'Branches' | 'Items' | 'Tally'; settings: TallySettings; heading: Record<string, string>; customers: CustomerDTO[]; cashCustomers: CustomerDTO[]; branches: BranchDTO[]; feeds: FeedDTO[] }) {
   const tab = p.initialTab ?? 'Customers';
-  if (tab === 'Tally') return <TallySettingsForm initial={p.settings} />;
+  if (tab === 'Tally') return <TallySettingsForm initial={p.settings} heading={p.heading} />;
   if (tab === 'Branches')
     return <Master title="Branch Master" model="branch" rows={p.branches} customers={p.customers}
       blank={{ code: '', name: '', place: '', customerId: '', tallyLedger: '' }}

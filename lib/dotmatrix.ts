@@ -8,7 +8,7 @@ export type PrintBill = {
   items: { name: string; qty: number; rate: number; amount: number }[];
   branches: { code: string; name: string; place: string; qty: number }[];
   voucherType?: string; // e.g. CASH SALES (default: the credit sales title)
-  company?: { name: string; short: string; address: string; gstin: string; phone: string }; // agency details (default: lib/company.ts)
+  company?: { name: string; short: string; outlet?: string; address: string; gstin: string; phone: string }; // agency details (default: lib/company.ts)
 };
 
 const W = 80;

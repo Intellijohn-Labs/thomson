@@ -1,33 +1,29 @@
 'use client';
-import { useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
-import { saveAgency } from '../agency-actions';
-import { Btn, Card, Field, Page, TextIn, useStatus } from '../ui/kit';
+import { Btn, Card, Page } from '../ui/kit';
 
-export default function AgencyForm({ initial }: { initial: Record<string, string> }) {
+type C = { name: string; outlet: string; address: string; gstin: string; phone: string; fromTally: boolean };
+
+/** Read-only: the agency name and outlet names come from Tally Settings so the app always shows what is in Tally. */
+export default function AgencyView({ c }: { c: C }) {
   const router = useRouter();
-  const [v, setV] = useState(initial);
-  const [pending, start] = useTransition();
-  const st = useStatus();
-  const save = () => start(async () => {
-    const r = await saveAgency(v);
-    st.say(r.ok ? 'ok' : 'err', r.ok ? 'Saved.' : r.error ?? 'Failed'); if (r.ok) router.refresh();
-  });
-  const set = (k: string) => (e: React.ChangeEvent<HTMLInputElement>) => setV({ ...v, [k]: e.target.value });
+  const rows: [string, string][] = [['Agency name', c.name], ['Outlet (branch / godown)', c.outlet], ['Address', c.address], ['GSTIN', c.gstin], ['Phone', c.phone]];
   return (
-    <Page title="Agency Address" onLastEnter={save} actions={<>
-      <Btn variant="primary" icon="save" loading={pending} onClick={save}>Save</Btn>
+    <Page title="Agency Address" actions={<>
+      <Btn variant="primary" icon="file" onClick={() => router.push('/admin?tab=tally')}>Open Tally Settings</Btn>
       <Btn icon="x" className="ml-auto" aria-label="Close" onClick={() => router.push('/billing')}>Close</Btn></>}>
       <Card title="Agency details" className="max-w-2xl">
-        <p className="mb-3 text-sm text-slate-600">Shown in the menu bar, on printed bills and on printed reports.</p>
-        <div className="grid gap-3 sm:grid-cols-2">
-          <Field label="Agency name" className="sm:col-span-2"><TextIn aria-label="Agency name" autoFocus value={v.name} onChange={set('name')} /></Field>
-          <Field label="Address" className="sm:col-span-2"><TextIn aria-label="Address" value={v.address} onChange={set('address')} /></Field>
-          <Field label="GSTIN"><TextIn aria-label="GSTIN" value={v.gstin} onChange={set('gstin')} /></Field>
-          <Field label="Phone"><TextIn aria-label="Phone" inputMode="tel" value={v.phone} onChange={set('phone')} /></Field>
-        </div>
+        <p className="mb-3 text-sm text-slate-600">These come from Tally Settings. Change them there so they stay the same as in Tally.</p>
+        {!c.fromTally && <p className="mb-3 rounded-md bg-orange-50 px-3 py-2 text-sm text-orange-800">The Tally name is still empty in Tally Settings, so the built-in name and address are shown.</p>}
+        <dl className="grid gap-3 sm:grid-cols-2">
+          {rows.map(([k, v]) => (
+            <div key={k} className={k === 'Agency name' || k === 'Address' ? 'sm:col-span-2' : ''}>
+              <dt className="mb-1 text-sm font-medium text-slate-700">{k}</dt>
+              <dd className="flex min-h-9 items-center rounded-md border border-slate-200 bg-slate-50 px-2.5 text-slate-800">{v || '—'}</dd>
+            </div>
+          ))}
+        </dl>
       </Card>
-      {st.bar}
     </Page>
   );
 }

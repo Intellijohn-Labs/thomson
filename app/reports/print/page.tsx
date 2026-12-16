@@ -29,7 +29,7 @@ export default async function ReportPrint({ searchParams }: { searchParams: Prom
       <div className="noprint mx-auto mb-2 max-w-[210mm] text-xs text-slate-600">A4 report preview. Use browser print (Ctrl+P), paper size A4. Esc closes.</div>
       <div className="rp">
         <h1>{co.name}</h1>
-        <div className="sub">{co.address}{co.gstin && ` · GSTIN: ${co.gstin}`}{co.phone && ` · Ph: ${co.phone}`}</div>
+        <div className="sub">{co.outlet && `${co.outlet} · `}{co.address}{co.gstin && ` · GSTIN: ${co.gstin}`}{co.phone && ` · Ph: ${co.phone}`}</div>
         <h2>{t.title}</h2>
         <div className="sub">{t.subtitle}</div>
         <table>

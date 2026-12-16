@@ -66,7 +66,7 @@ export default async function PrintPage({ params, searchParams }: {
       </div>
       <div className="a5">
         <h1>{co.name}</h1>
-        <div className="sub">{co.address}{co.gstin && ` · GSTIN: ${co.gstin}`}{co.phone && ` · Ph: ${co.phone}`}</div>
+        <div className="sub">{co.outlet && `${co.outlet} · `}{co.address}{co.gstin && ` · GSTIN: ${co.gstin}`}{co.phone && ` · Ph: ${co.phone}`}</div>
         <div className="sub" style={{ fontWeight: 700, letterSpacing: 1 }}>{voucherType} INVOICE</div>
         <div className="meta"><span><b>Bill No:</b> {b.billNo}</span><span><b>Date:</b> {fmtDate(b.date)}</span></div>
         <div className="party">
