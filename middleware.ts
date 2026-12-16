@@ -1,24 +1,15 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { AUTH_COOKIE, authToken, safeEqual } from './lib/auth';
+import { AUTH_COOKIE, loginBypassed, verifySession } from './lib/auth';
 
-// Every page and API needs the APP_PASSWORD login, except the login page itself.
-// AUTH_DISABLED=true: no login at all (only for a site that holds dummy data).
-// No APP_PASSWORD set: open while developing locally, but CLOSED (503) in production so a deployment can never be left unprotected.
+// Every page, API route and server action needs the login (a signed session cookie), except the login page itself.
+// AUTH_DISABLED is NOT honoured any more: the login is always on. (DEV_NO_LOGIN=1 works only off Vercel, for local development.)
 async function guard(req: NextRequest) {
   // The Tally connector utility calls these with TALLY_API_KEY (checked inside the routes), so the web login must never redirect them.
   const path = req.nextUrl.pathname;
   if (path.startsWith('/api/tally/pull/') || path === '/api/tally/ack') return NextResponse.next();
-  // Temporary switch: AUTH_DISABLED=true turns the login off (the login code stays). Remove it to turn the login back on.
-  if (process.env.AUTH_DISABLED === 'true') return NextResponse.next();
-  const password = process.env.APP_PASSWORD;
-  if (!password) {
-    if (process.env.NODE_ENV === 'production')
-      return new NextResponse('APP_PASSWORD is not set. Add it in the hosting settings (environment variables) and redeploy.', { status: 503 });
-    return NextResponse.next();
-  }
+  if (loginBypassed()) return NextResponse.next();
   const { pathname, search } = req.nextUrl;
-  const cookie = req.cookies.get(AUTH_COOKIE)?.value ?? '';
-  const ok = cookie !== '' && safeEqual(cookie, await authToken(password));
+  const ok = !!(await verifySession(req.cookies.get(AUTH_COOKIE)?.value));
   if (pathname === '/login') return ok ? NextResponse.redirect(new URL('/billing', req.url)) : NextResponse.next();
   if (ok) return NextResponse.next();
   if (pathname.startsWith('/api/')) return NextResponse.json({ ok: false, error: 'Not logged in' }, { status: 401 });
