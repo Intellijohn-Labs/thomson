@@ -1,7 +1,33 @@
 'use client';
-import { useActionState, useState } from 'react';
+import { useActionState, useEffect, useRef, useState } from 'react';
+import { useRouter } from 'next/navigation';
 import { Icon, PassIn, Spinner, Toast } from '../ui/kit';
 import { login, register } from './actions';
+
+/** A walking hen (pure SVG; legs, head and body are animated with CSS). `look` picks the colours. */
+function Hen({ look, flap = false }: { look: 0 | 1 | 2; flap?: boolean }) {
+  const c = [{ b: '#F59E0B', w: '#D97706', t: '#B45309' }, { b: '#FEF3C7', w: '#E7D4A0', t: '#C9B27A' }, { b: '#B45309', w: '#92400E', t: '#78350F' }][look];
+  return (
+    <svg viewBox="0 0 64 52" width="64" height="52" aria-hidden className="lg-henfig">
+      <g className="lg-legA"><path d="M30 38 v10 m0 0 l-5 2 m5 -2 l4 2" stroke="#EA580C" strokeWidth="2.5" strokeLinecap="round" fill="none" /></g>
+      <g className="lg-legB"><path d="M38 38 v10 m0 0 l-5 2 m5 -2 l4 2" stroke="#EA580C" strokeWidth="2.5" strokeLinecap="round" fill="none" /></g>
+      <g className="lg-body">
+        <path d="M14 22 q-12 -4 -10 -16 q9 5 14 12Z" fill={c.t} /><path d="M15 26 q-14 2 -13 -9 q9 1 14 7Z" fill={c.w} />
+        <ellipse cx="32" cy="29" rx="18" ry="13" fill={c.b} />
+        <g className={flap ? 'lg-wing lg-flap' : 'lg-wing'}><path d="M24 26 q10 -8 20 2 q-8 10 -20 -2Z" fill={c.w} stroke={c.t} strokeWidth="1" /></g>
+        <g className="lg-headg">
+          <path d="M46 24 q4 -10 8 -4 q-2 6 -8 4Z" fill={c.b} />
+          <circle cx="52" cy="17" r="8" fill={c.b} /><path d="M48 10 q1 -6 4 -2 q2 -5 5 0 q4 -1 2 4 q-6 3 -11 -2Z" fill="#DC2626" />
+          <path d="M59 17 l6 2.5 l-6 2.5Z" fill="#EA580C" /><path d="M56 24 q3 5 -1 7 q-4 -3 1 -7Z" fill="#DC2626" />
+          <circle cx="54.5" cy="15.5" r="2" fill="#1c1917" />
+        </g>
+      </g>
+    </svg>
+  );
+}
+const HENS: { look: 0 | 1 | 2; dir: 'r' | 'l'; dur: number; delay: number; row: number }[] = [
+  { look: 0, dir: 'r', dur: 34, delay: -6, row: 0 }, { look: 1, dir: 'l', dur: 41, delay: -22, row: 1 }, { look: 2, dir: 'r', dur: 47, delay: -30, row: 2 }, { look: 1, dir: 'l', dur: 38, delay: -2, row: 0 },
+];
 
 const lab = 'mb-1 block text-sm font-medium text-slate-700';
 
@@ -14,14 +40,37 @@ export default function LoginForm({ next, company, canRegister, noAccounts }: { 
   const tabCls = (t: string) => `flex-1 px-3 py-3 text-sm font-bold transition-colors ${tab === t ? 'text-[#14532D]' : 'text-slate-500 hover:text-slate-700'}`;
   const [focus, setFocus] = useState(false);
   const busy = lPending || rPending;
-  return (
-    <main className="lg-bg flex min-h-screen items-center justify-center px-4 py-8" onFocusCapture={() => setFocus(true)} onBlurCapture={() => setFocus(false)}>
+  const router = useRouter();
+  const [leaving, setLeaving] = useState(false);
+  const hen0 = useRef<HTMLDivElement>(null);
+  const [fly, setFly] = useState<{ x: number; y: number; dx: number; dy: number } | null>(null);
+  const to = state && !state.error ? state.to : undefined;
+  // Success: the first hen flaps up to the middle while the screen zooms in (about 1 s), then the workspace opens.
+  useEffect(() => {
+    if (!to) return;
+    const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (!reduce) {
+      const r = hen0.current?.getBoundingClientRect();
+      if (r) setFly({ x: r.left, y: r.top, dx: window.innerWidth / 2 - r.left - r.width / 2, dy: window.innerHeight * 0.4 - r.top - r.height / 2 });
+    }
+    setLeaving(true);
+    const t = setTimeout(() => router.push(to), reduce ? 80 : 1000);
+    return () => clearTimeout(t);
+  }, [to, router]);
+  return (<>
+    <main className={`lg-bg flex min-h-screen items-center justify-center px-4 py-8 ${leaving ? 'lg-leave' : ''}`} onFocusCapture={() => setFocus(true)} onBlurCapture={() => setFocus(false)}>
       <div className="lg-grain" aria-hidden>{Array.from({ length: 12 }, (_, i) => <span key={i} style={{ left: `${(i * 8.3 + 4) % 100}%`, animationDelay: `${(i * 1.3) % 9}s`, animationDuration: `${9 + (i % 4) * 2}s` }} className={i % 3 === 0 ? 'lg-feather' : ''} />)}</div>
       <svg className="lg-field" viewBox="0 0 1200 160" preserveAspectRatio="none" aria-hidden>
         <path d="M0 90 Q200 40 420 85 T840 75 T1200 60 V160 H0Z" fill="#166534" opacity=".35" />
         <path d="M0 115 Q260 70 520 112 T1200 100 V160 H0Z" fill="#14532D" opacity=".55" />
         <g stroke="#F59E0B" strokeWidth="2" fill="none" opacity=".7">{Array.from({ length: 22 }, (_, i) => <path key={i} d={`M${40 + i * 54} 160 q-3 -30 ${i % 2 ? 6 : -6} -52 m0 12 q-8 -6 -10 -14 m10 14 q8 -6 10 -14`} />)}</g>
       </svg>
+      <div className="lg-hens" aria-hidden>
+        {HENS.map((h, i) => (
+          <div key={i} ref={i === 0 ? hen0 : undefined} className={`lg-hen lg-hen-${h.dir} lg-row-${h.row}`} style={{ animationDuration: `${h.dur}s`, animationDelay: `${h.delay}s`, visibility: i === 0 && fly ? 'hidden' : undefined }}>
+            <div className="lg-hendir"><Hen look={h.look} /></div>
+          </div>))}
+      </div>
       <div className={`lg-card relative w-full max-w-sm overflow-hidden rounded-2xl border border-amber-200/70 shadow-2xl ${focus ? 'lg-watch' : ''} ${busy ? 'lg-busy' : ''}`}>
         <div className="lg-head flex items-center gap-4 px-5 py-4 text-white">
           <svg className="lg-mascot shrink-0" viewBox="0 0 120 80" width="104" height="70" aria-hidden>
@@ -52,7 +101,7 @@ export default function LoginForm({ next, company, canRegister, noAccounts }: { 
               <PassIn name="password" aria-label="Password" autoComplete="current-password" /></label>
             <button type="submit" disabled={lPending} className="lg-btn"><span className="inline-flex items-center justify-center gap-2">{lPending ? <><Spinner />Checking...</> : <><Icon name="check" />Sign In</>}</span></button>
           </form>
-        ) : !canRegister ? (
+        ) : !canRegister && !leaving ? (
           <div className="p-5 text-sm text-slate-700">Creating accounts is closed. Ask the owner to set a registration code (File &gt; Manage Users), then come back here.</div>
         ) : (
           <form action={rAction} className="space-y-3 p-5">
@@ -72,5 +121,6 @@ export default function LoginForm({ next, company, canRegister, noAccounts }: { 
       </div>
       {state?.error && <Toast type="err">{state.error}</Toast>}
     </main>
-  );
+    {fly && <div className="lg-flyhen" aria-hidden style={{ left: fly.x, top: fly.y, ['--dx' as string]: `${fly.dx}px`, ['--dy' as string]: `${fly.dy}px` }}><Hen look={0} flap /></div>}
+  </>);
 }

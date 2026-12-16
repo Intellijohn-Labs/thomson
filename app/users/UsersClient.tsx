@@ -20,7 +20,7 @@ export default function UsersClient({ users, me, regSource }: { users: { name: s
     const r = await removeStaff(name); st.say(r.ok ? 'ok' : 'err', r.ok ? `${name} removed.` : r.error ?? 'Failed'); if (r.ok) router.refresh();
   };
   const saveCode = async () => {
-    const r = await saveRegistrationCode(code); st.say(r.ok ? 'ok' : 'err', r.ok ? (code.trim() ? 'Registration code saved.' : 'Registration is now closed.') : r.error ?? 'Failed');
+    const r = await saveRegistrationCode(code); st.say(r.ok ? 'ok' : 'err', r.ok ? (code.trim() ? 'Registration code saved.' : 'The saved code was cleared (THOMSON-ADMIN still works).') : r.error ?? 'Failed');
     if (r.ok) { setCode(''); router.refresh(); }
   };
   return (
@@ -50,7 +50,7 @@ export default function UsersClient({ users, me, regSource }: { users: { name: s
         <p className="mb-2 text-sm text-slate-600">People who know the Admin Registration Code can create their own account from the login window. Registration is currently: <b>{regSource}</b>.</p>
         {regSource.startsWith('server') ? <p className="text-sm text-slate-600">The code is set on the server, so it cannot be changed here.</p> : (
           <div className="flex flex-wrap items-end gap-3">
-            <Field label="New registration code" hint="At least 8 characters. Leave empty and save to close registration." className="min-w-[16rem] flex-1"><TextIn aria-label="Registration code" autoComplete="off" value={code} onChange={e => setCode(e.target.value)} /></Field>
+            <Field label="New registration code" hint="At least 8 characters. Optional extra code. Leave empty and save to clear it." className="min-w-[16rem] flex-1"><TextIn aria-label="Registration code" autoComplete="off" value={code} onChange={e => setCode(e.target.value)} /></Field>
             <Btn onClick={saveCode}>Save code</Btn>
           </div>)}
       </Card>

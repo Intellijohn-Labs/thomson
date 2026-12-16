@@ -110,3 +110,29 @@ header nav button { transition: background-color 120ms ease, color 120ms ease; }
 .pw-eye:hover { background: rgba(245, 158, 11, .2); color: #14532D; }
 .pw-eye[aria-pressed="true"] { color: #B45309; }
 .pw-eye:focus-visible { outline: 2px solid #F59E0B; outline-offset: 1px; }
+
+/* ---------- hens walking on the field (behind the card), and the fly-out + zoom after a successful login ---------- */
+.lg-hens { position: absolute; inset: auto 0 0 0; height: 20vh; min-height: 100px; pointer-events: none; z-index: 0; overflow: hidden; }
+.lg-card { z-index: 10; }
+.lg-hen { position: absolute; left: 0; will-change: transform; animation-timing-function: linear; animation-iteration-count: infinite; }
+.lg-row-0 { bottom: 10px; } .lg-row-1 { bottom: 34px; transform-origin: bottom; } .lg-row-2 { bottom: 58px; }
+.lg-hen-r { animation-name: lg-walk-r; } .lg-hen-l { animation-name: lg-walk-l; }
+@keyframes lg-walk-r { from { transform: translateX(-12vw); } to { transform: translateX(112vw); } }
+@keyframes lg-walk-l { from { transform: translateX(112vw); } to { transform: translateX(-12vw); } }
+.lg-hen-l .lg-hendir { transform: scaleX(-1); }
+.lg-body { animation: lg-step-bob .5s ease-in-out infinite; transform-origin: 32px 40px; }
+.lg-legA { animation: lg-legA .5s ease-in-out infinite; transform-origin: 30px 38px; }
+.lg-legB { animation: lg-legA .5s ease-in-out infinite reverse; transform-origin: 38px 38px; }
+.lg-headg { animation: lg-peck 2.6s ease-in-out infinite; transform-origin: 46px 26px; }
+@keyframes lg-step-bob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-1.5px); } }
+@keyframes lg-legA { 0%, 100% { transform: rotate(-22deg); } 50% { transform: rotate(22deg); } }
+@keyframes lg-peck { 0%, 55%, 100% { transform: rotate(0); } 62% { transform: rotate(26deg) translateY(2px); } 70% { transform: rotate(4deg); } 78% { transform: rotate(26deg) translateY(2px); } 88% { transform: rotate(0); } }
+.lg-wing { transform-origin: 28px 26px; }
+.lg-flap { animation: lg-flap .12s ease-in-out infinite alternate; }
+@keyframes lg-flap { from { transform: rotate(-8deg) scaleY(1); } to { transform: rotate(-52deg) scaleY(1.25); } }
+.lg-flyhen { position: fixed; z-index: 60; pointer-events: none; animation: lg-fly 950ms cubic-bezier(.3, .1, .3, 1) forwards; }
+.lg-flyhen .lg-legA, .lg-flyhen .lg-legB { animation-duration: .15s; }
+@keyframes lg-fly { 0% { transform: translate(0, 0) scale(1); opacity: 1; } 70% { opacity: 1; } 100% { transform: translate(var(--dx), var(--dy)) scale(2.4); opacity: 0; } }
+.lg-leave { animation: lg-zoom 1000ms cubic-bezier(.5, 0, .75, 0) forwards; }
+@keyframes lg-zoom { from { transform: scale(1); opacity: 1; } to { transform: scale(1.7); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .lg-hens { display: none; } .lg-leave { animation: none; opacity: .4; } .lg-flyhen { display: none; } }

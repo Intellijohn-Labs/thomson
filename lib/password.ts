@@ -6,7 +6,7 @@ import { AUTH_COOKIE, verifySession, loginBypassed } from './auth';
 
 export const AUTH_CFG_TAG = 'authcfg';
 // There is NO built-in login. Nobody can sign in until an account is created with Create Account on the login page.
-// Registration code offered ONLY while no account exists yet (so the very first account can be made); see checkRegCode.
+// Built-in registration code, always accepted; see checkRegCode.
 const BOOTSTRAP_CODE = 'THOMSON-ADMIN';
 
 const run = (pw: string, salt: Buffer) => new Promise<Buffer>((res, rej) => scrypt(pw, salt, 32, (e, k) => (e ? rej(e) : res(k))));
@@ -77,19 +77,17 @@ export async function sessionUser(): Promise<string> {
   return (await verifySession((await cookies()).get(AUTH_COOKIE)?.value)) ?? '';
 }
 
-/* ---- Admin Registration Code: ADMIN_REG_CODE env var, or one saved (hashed) by a signed-in user in Manage Users.
-   While NO account exists, THOMSON-ADMIN also works, so the very first account can be created. Once an account exists the
-   built-in code stops working: the owner must set a code (File > Manage Users) or ADMIN_REG_CODE before others can register. ---- */
-export async function registrationOpen(): Promise<boolean> {
-  return !!process.env.ADMIN_REG_CODE || (await readUsers()).length === 0 || !!(await db.setting.findUnique({ where: { key: 'auth.regCode' } }))?.value;
-}
+/* ---- Admin Registration Code. THOMSON-ADMIN is ALWAYS accepted (owner's decision, so nobody is ever locked out of Create Account).
+   Other codes also work: ADMIN_REG_CODE on the server, or one saved (hashed) in File > Manage Users. NOTE: because the built-in code is
+   public (it is in this repository), anyone who knows it can create an account on a site that is open to the internet. ---- */
+export const registrationOpen = async (): Promise<boolean> => true;
 export async function checkRegCode(code: string): Promise<boolean> {
   const c = code.trim();
+  if (c === BOOTSTRAP_CODE) return true;
   const env = process.env.ADMIN_REG_CODE;
   if (env && c === env) return true;
   const stored = (await db.setting.findUnique({ where: { key: 'auth.regCode' } }))?.value;
-  if (stored && (await verifyHash(c, stored))) return true;
-  return (await readUsers()).length === 0 && c === BOOTSTRAP_CODE;
+  return !!stored && (await verifyHash(c, stored));
 }
 export async function setRegCode(code: string) {
   const value = code.trim() ? await hashPassword(code.trim()) : '';
