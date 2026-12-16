@@ -116,7 +116,13 @@ export default function BillingScreen(props: {
   };
 
   /* ---------- load / new ---------- */
+  // The neighbouring bills are fetched in the background after a bill is shown, so Previous / Next appear at once.
+  // Short-lived and dropped on every save / delete / new bill, so it never shows out-of-date numbers.
+  const nb = useRef<{ no: number; at: number; prev: BillDTO | null; next: BillDTO | null } | null>(null);
   const loadBill = useCallback((b: BillDTO) => {
+    nb.current = null;
+    const no = b.billNo;
+    A.getNeighbors(no).then(r => { nb.current = { no, at: Date.now(), ...r }; }).catch(() => {});
     setBillId(b.id); setBillNo(b.billNo); setStatus(b.tallyStatus); setDate(b.date);
     setCustomerId(b.customerId);
     setCustQuery(customers.find(c => c.id === b.customerId)?.name ?? '');
@@ -132,9 +138,10 @@ export default function BillingScreen(props: {
     }));
     setDamQty(b.damagedQty ? String(b.damagedQty) : ''); setDamRate(b.damagedRate ? String(b.damagedRate) : '');
     setRemarks(b.remarks); setTcsRate(String(b.tcsRate)); setTcsOverride(String(b.tcs)); setTcsPct(null); setMsg(null);
-  }, [customers, branches, feeds]);
+  }, [customers, branches, feeds, A]);
 
   const newBill = useCallback(async () => {
+    nb.current = null;
     setBillNo(await A.getNextBillNo()); setBillId(undefined); setStatus(null); setDate(todayInput());
     setCustomerId(null); setCustQuery(''); setRows(blankRows()); setFeedRows(freshFeeds());
     setDamQty(''); setDamRate(''); setRemarks(''); setTcsRate('0'); setTcsOverride(null); setTcsPct(null); setMsg(null);
@@ -142,7 +149,10 @@ export default function BillingScreen(props: {
   }, [freshFeeds, A]);
 
   const go = async (kind: 'prev' | 'next') => {
-    const b = await A.getNavBill(kind, billId ? billNo : undefined);
+    const c = nb.current;
+    const b = billId && c && c.no === billNo && Date.now() - c.at < 30000
+      ? (kind === 'prev' ? c.prev : c.next) // already fetched in the background
+      : await A.getNavBill(kind, billId ? billNo : undefined);
     if (!b) {
       if (kind === 'next') return newBill();
       return setMsg({ type: 'err', text: 'There is no earlier bill.' });
@@ -161,6 +171,7 @@ export default function BillingScreen(props: {
       !(await ask(`The branches add up to ${num(branchQty)} bags, but the items add up to ${num(totalQty)} bags. Save the bill anyway?`))) return null;
     if (status === 'Synced' && !(await ask('This bill was already sent to Tally. If you save a change, it will be marked "Changed after sending" and will not be sent again unless you choose to. Save the change?'))) return null;
     setBusy(true);
+    nb.current = null;
     const res = await A.saveBill({
       id: billId, billNo, date, customerId, remarks, tcsRate: n(tcsRate), tcs, damagedQty: n(damQty), damagedRate: n(damRate),
       items: feedRows.map(f => ({ feedItemId: f.feedItemId, qty: n(f.qty), rate: n(f.rate) })),
@@ -189,6 +200,7 @@ export default function BillingScreen(props: {
   const remove = async () => {
     if (billId) {
       if (!(await ask(`Delete bill ${billNo}? This cannot be undone.`))) return;
+      nb.current = null;
       const r = await A.deleteBill(billId);
       if (r && r.ok === false) return setMsg({ type: 'err', text: r.error ?? 'Could not delete.' });
       await newBill();

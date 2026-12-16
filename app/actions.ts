@@ -50,6 +50,15 @@ export async function getNavBill(kind: 'prev' | 'next', current?: number): Promi
   return no == null ? null : getBillByNo(no);
 }
 
+/** The bills just before and just after this one, loaded together so Previous / Next can show at once. */
+export async function getNeighbors(billNo: number): Promise<{ prev: BillDTO | null; next: BillDTO | null }> {
+  const [prev, next] = await Promise.all([
+    db.bill.findFirst({ where: { billNo: { lt: billNo } }, orderBy: { billNo: 'desc' }, include: { items: { orderBy: { id: 'asc' } }, branches: { orderBy: { id: 'asc' } } } }),
+    db.bill.findFirst({ where: { billNo: { gt: billNo } }, orderBy: { billNo: 'asc' }, include: { items: { orderBy: { id: 'asc' } }, branches: { orderBy: { id: 'asc' } } } }),
+  ]);
+  return { prev: prev ? toDTO(prev) : null, next: next ? toDTO(next) : null };
+}
+
 export async function saveBill(p: SavePayload): Promise<{ ok: true; billNo: number; bill: BillDTO } | { ok: false; error: string }> {
   try {
     if (!p.customerId) return { ok: false, error: 'Select a customer.' };
