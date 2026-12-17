@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
 import { serializeBillsToTallyJson, serializeReceiptsToTallyJson, type ReceiptRec, type SalesBill } from '../lib/tally-json';
+import { parseAck } from '../lib/tallyAck';
 import { TallyExportError, type TallySettings } from '../lib/tallySettingsDefs';
 
 for (const f of ['samples/Sales.json', 'samples/receipt.json']) {
@@ -126,5 +127,26 @@ t('right key accepted as Bearer, x-api-key or ?api_key', () => {
   assert.equal(checkApiKey(hdr({}), 'k1', 'k1').ok, true);
 });
 t('a key that is only a prefix of the real one is refused', () => assert.equal((checkApiKey(hdr({ 'x-api-key': 'k' }), null, 'k1') as any).status, 401));
+
+// ---- Tally "Response" acknowledgement (what Tally sends back to POST /api/tally/ack) ----
+const teamAck = { Response: [{ ids: 1, type: 'sales', tallyMasterIds: 'ID:13424' }, { ids: 2, type: 'sales', tallyMasterIds: 'ID:13425' }, { ids: 3, type: 'sales', tallyMasterIds: 'ID:13426' }] };
+t('ack: the Tally team Response format is read (ids, type, tallyMasterIds kept as sent)', () => {
+  const r = parseAck(teamAck) as any;
+  assert.equal(r.ok, true); assert.equal(r.format, 'Response'); assert.equal(r.groups.length, 3);
+  assert.deepEqual(r.groups.map((g: any) => [g.type, g.ids, g.masters]), [['sales', [1], { '1': 'ID:13424' }], ['sales', [2], { '2': 'ID:13425' }], ['sales', [3], { '3': 'ID:13426' }]]);
+});
+t('ack: Response entries may mix sales and receipts, and "receipt" is accepted', () => {
+  const r = parseAck({ Response: [{ ids: 4, type: 'sales', tallyMasterIds: 'ID:1' }, { ids: '5', type: 'receipt', tallyMasterIds: 'ID:2' }] }) as any;
+  assert.deepEqual(r.groups.map((g: any) => [g.type, g.ids]), [['sales', [4]], ['receipts', [5]]]);
+});
+t('ack: bad Response entries get a clear error', () => {
+  for (const bad of [{ Response: [] }, { Response: 'x' }, { Response: [{ ids: 1, type: 'purchase', tallyMasterIds: 'ID:1' }] }, { Response: [{ ids: 'a', type: 'sales' }] }, { Response: [{ ids: [1, 2], type: 'sales', tallyMasterIds: 'ID:1' }] }, null, []])
+    assert.equal((parseAck(bad) as any).ok, false, JSON.stringify(bad));
+});
+t('ack: the earlier format still works', () => {
+  const r = parseAck({ type: 'sales', ids: [1, 2], billNos: [14737], tallyMasterIds: { '1': 'ID:9', '14737': 'ID:8' } }) as any;
+  assert.equal(r.format, 'legacy'); assert.deepEqual(r.groups[0].ids, [1, 2]); assert.deepEqual(r.groups[0].nums, [14737]); assert.deepEqual(r.groups[0].masters, { '1': 'ID:9', '14737': 'ID:8' });
+  assert.equal((parseAck({ type: 'receipts' }) as any).ok, false);
+});
 
 console.log(`\n${passed} passed${process.exitCode ? ', some FAILED' : ''}`);
