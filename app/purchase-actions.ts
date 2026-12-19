@@ -1,21 +1,23 @@
 'use server';
-// Purchases (stock in). They are NOT part of Tally and do not touch any bill or Sales JSON.
+// Purchases (stock in). Tally pulls them through /api/tally/pull/purchases; they do not touch any bill or Sales JSON.
 import { db } from '../lib/db';
 import { r2 } from '../lib/format';
 import { PRODUCTS, openingKey, productOf, type Product } from '../lib/stock';
 import { revalidatePath, revalidateTag } from 'next/cache';
 import { MASTERS_TAG } from '../lib/masters';
 import { getStarts, nextNumber } from '../lib/numbers';
+import { TS } from '../lib/tallyStatus';
 
 export type PurchaseDTO = {
   id: number; srNo: number; invoiceNo: string; date: string; supplierId: number | null; name: string; place: string; gstin: string; remarks: string;
+  supplierInvoiceDate: string; tallyStatus: string; // supplierInvoiceDate 'YYYY-MM-DD' or '' when not entered
   items: { product: string; qty: number; rate: number }[];
 };
 export type SupplierDTO = { id: number; name: string; place: string; gstin: string };
 
 const toDTO = (p: any): PurchaseDTO => ({
   id: p.id, srNo: p.srNo, invoiceNo: p.invoiceNo, date: p.date.toISOString().slice(0, 10), supplierId: p.supplierId, name: p.name, place: p.place, gstin: p.gstin,
-  remarks: p.remarks, items: p.items.map((i: any) => ({ product: i.product, qty: i.qty, rate: i.rate })),
+  remarks: p.remarks, supplierInvoiceDate: p.supplierInvoiceDate ? p.supplierInvoiceDate.toISOString().slice(0, 10) : '', tallyStatus: p.tallyStatus ?? TS.pending, items: p.items.map((i: any) => ({ product: i.product, qty: i.qty, rate: i.rate })),
 });
 
 export async function getNextSrNo(): Promise<number> {
@@ -73,18 +75,23 @@ export async function getNavPurchase(kind: 'prev' | 'next', current?: number): P
   return p ? toDTO(p) : null;
 }
 
-export async function savePurchase(p: Omit<PurchaseDTO, 'id' | 'srNo'> & { id?: number }): Promise<{ ok: true; srNo: number } | { ok: false; error: string }> {
+export async function savePurchase(p: Omit<PurchaseDTO, 'id' | 'srNo' | 'tallyStatus'> & { id?: number; tallyStatus?: string }): Promise<{ ok: true; srNo: number } | { ok: false; error: string }> {
   try {
+    if (p.supplierInvoiceDate && Number.isNaN(new Date(p.supplierInvoiceDate + 'T00:00:00.000Z').getTime())) return { ok: false, error: 'The supplier invoice date is not a valid date.' };
     if (!p.name.trim()) return { ok: false, error: 'Select or enter the supplier name.' };
     const items = p.items.filter(i => i.qty > 0 && (PRODUCTS as readonly string[]).includes(i.product))
       .map(i => ({ product: i.product, qty: i.qty, rate: i.rate, amount: r2(i.qty * i.rate) }));
     if (!items.length) return { ok: false, error: 'Enter a quantity for at least one product.' };
-    const data = { invoiceNo: p.invoiceNo.trim(), date: new Date(p.date + 'T00:00:00.000Z'), supplierId: p.supplierId, name: p.name.trim(), place: p.place, gstin: p.gstin, remarks: p.remarks };
+    const data = { invoiceNo: p.invoiceNo.trim(), date: new Date(p.date + 'T00:00:00.000Z'), supplierId: p.supplierId, name: p.name.trim(), place: p.place, gstin: p.gstin, remarks: p.remarks,
+      supplierInvoiceDate: p.supplierInvoiceDate ? new Date(p.supplierInvoiceDate + 'T00:00:00.000Z') : null };
     const start = (await getStarts()).purchase;
     const srNo = await db.$transaction(async tx => {
       if (p.id) {
         await tx.purchaseItem.deleteMany({ where: { purchaseId: p.id } });
-        return (await tx.purchase.update({ where: { id: p.id }, data: { ...data, items: { create: items } } })).srNo;
+        // A purchase that already reached Tally and is then edited must not silently look "Pending" again (same rule as bills).
+        const prev = await tx.purchase.findUnique({ where: { id: p.id }, select: { tallyStatus: true } });
+        const tallyStatus = prev?.tallyStatus === TS.synced ? TS.edited : prev?.tallyStatus ?? TS.pending;
+        return (await tx.purchase.update({ where: { id: p.id }, data: { ...data, tallyStatus, items: { create: items } } })).srNo;
       }
       const m = await tx.purchase.aggregate({ _max: { srNo: true } });
       return (await tx.purchase.create({ data: { ...data, srNo: nextNumber(m._max.srNo, 1, start), items: { create: items } } })).srNo;

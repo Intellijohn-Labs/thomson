@@ -207,7 +207,7 @@ model ClosedDay {
   closedAt DateTime @default(now())
 }
 
-// Purchases (stock coming in). Never sent to Tally. Product = "Pre Starter" | "Starter" | "Finisher" (all bag sizes together).
+// Purchases (stock coming in). Sent to Tally through GET /api/tally/pull/purchases and acknowledged with POST /api/tally/ack (type "purchase"). Product = "Pre Starter" | "Starter" | "Finisher" (all bag sizes together).
 model Supplier {
   id        Int        @id @default(autoincrement())
   name      String
@@ -228,10 +228,15 @@ model Purchase {
   place      String         @default("")
   gstin      String         @default("")
   remarks    String         @default("")
+  supplierInvoiceDate DateTime? // the date printed on the supplier's invoice (the Tally team asked for it); `date` is the day it was entered
+  tallyStatus   String   @default("Pending") // Pending | Synced | Edited after sync (same values as Bill)
+  tallyMasterId String?
+  syncedAt      DateTime? // set when the Tally connector acknowledges the import
   createdAt  DateTime       @default(now())
   items      PurchaseItem[]
   @@index([date])
   @@index([supplierId])
+  @@index([tallyStatus])
 }
 
 model PurchaseItem {

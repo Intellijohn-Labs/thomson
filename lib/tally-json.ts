@@ -88,6 +88,81 @@ export function serializeBillsToTallyJson(bills: SalesBill[], settings: TallySet
   });
 }
 
+/* ------------------------------ Purchases ------------------------------ */
+export type PurchaseRec = {
+  id: number; srNo: number; invoiceNo: string; date: Date | string; supplierInvoiceDate?: Date | string | null; remarks?: string | null;
+  name: string; place?: string | null; gstin?: string | null;
+  items: { product: string; qty: number; rate: number; amount: number }[];
+};
+
+/** "Supplier Invoice Date: 2026-12-10" in the remarks (how earlier purchases were noted) */
+const noteDate = (remarks?: string | null) => /Supplier Invoice Date:\s*(\d{4}-\d{2}-\d{2})/.exec(remarks ?? '')?.[1] ?? null;
+
+/**
+ * Same structure and field order as the Sales JSON, with the buyer fields turned into supplier fields:
+ * voucherNo/voucherDate = our purchase number and the day it was entered; supplierInvoiceNo/supplierInvoiceDate = the supplier's own invoice.
+ * (Sample sent to the Tally team: sample-purchases-tally.json.) Supplier invoice date: the saved date, else the remarks note, else the entry date.
+ * Purchases keep no GST/TCS and no separate grand total, so the bill amount is the item total and round-off is 0.
+ */
+export function serializePurchasesToTallyJson(purchases: PurchaseRec[], settings: TallySettings) {
+  assertSettings('sales', settings); // purchases use the same godown and branch as sales
+
+  return purchases.map(p => {
+    const state = '32-KERALA';
+    const country = 'India';
+    const items = p.items.filter(i => i.qty > 0).map(i => {
+      if (Math.abs(i.qty * i.rate - i.amount) > 0.01) throw new TallyExportError(`Purchase ${p.srNo}: ${i.product} amount ${i.amount} is not quantity x rate (${r2(i.qty * i.rate)}). Open and re-save the purchase.`);
+      return {
+        productCode: '', productName: i.product, unit: 'BAGS',
+        quantity: i.qty, price: i.rate, amount: r2(i.amount), discount: 0, taxableAmount: r2(i.amount),
+        sgstRate: 0, sgstAmount: 0, cgstRate: 0, cgstAmount: 0, igstRate: 0, igstAmount: 0, cessRate: 0, cessAmount: 0,
+        totalAmount: r2(i.amount), serviceLedger: '',
+      };
+    });
+    if (!items.length) throw new TallyExportError(`Purchase ${p.srNo}: no items with a quantity.`);
+    const sum = (k: 'amount' | 'taxableAmount' | 'sgstAmount' | 'cgstAmount' | 'igstAmount' | 'cessAmount') =>
+      r2(items.reduce((s, i) => s + i[k], 0));
+
+    const amount = sum('amount'), taxableAmount = sum('taxableAmount');
+    const sgstAmount = sum('sgstAmount'), cgstAmount = sum('cgstAmount'), igstAmount = sum('igstAmount'), cessAmount = sum('cessAmount');
+    const otherCharges = 0, otherDiscounts = 0;
+    const roundOffAmount = 0;
+    const billAmount = r2(taxableAmount + sgstAmount + cgstAmount + igstAmount + cessAmount + otherCharges - otherDiscounts + roundOffAmount);
+
+    // Self-checks, as for Sales: the numbers must reconcile or the purchase is not exported.
+    const itemTotal = r2(p.items.filter(i => i.qty > 0).reduce((s, i) => s + i.amount, 0));
+    if (amount !== itemTotal) throw new TallyExportError(`Purchase ${p.srNo}: amount does not equal the sum of item amounts.`);
+    if (Math.abs(roundOffAmount) > 0.5 + 0.005) throw new TallyExportError(`Purchase ${p.srNo}: round-off ${roundOffAmount} is larger than 0.50.`);
+    if (billAmount !== amount) throw new TallyExportError(`Purchase ${p.srNo}: billAmount ${billAmount} does not match the item total ${amount}.`);
+
+    return {
+      id: p.id,
+      voucherNo: String(p.srNo),
+      voucherDate: salesDate(p.date),
+      supplierInvoiceNo: p.invoiceNo || '',
+      supplierInvoiceDate: salesDate(p.supplierInvoiceDate ?? noteDate(p.remarks) ?? p.date),
+      godown: settings.godown,
+      branch: settings.branch,
+      supplierLedgerName: p.name,
+      supplierName: p.name,
+      supplierAddress1: '',
+      supplierAddress2: p.place || '',
+      supplierAddress3: '',
+      supplierPos: state,
+      supplierCountry: country,
+      supplierPin: '',
+      supplierGstin: p.gstin || '',
+      deliveryName: '', deliveryAddress1: '', deliveryAddress2: '', deliveryAddress3: '',
+      deliveryPos: state, deliveryCountry: country, deliveryPin: '',
+      vehicleNo: '0', ewayBillNo: '', irnNo: null, irnAckNo: '0',
+      irnAckDate: '0001-01-01T00:00:00.0000000+05:30', representative: null,
+      amount, discount: 0, taxableAmount, sgstAmount, cgstAmount, igstAmount, cessAmount,
+      otherCharges, otherDiscounts, roundOffAmount, billAmount,
+      items,
+    };
+  });
+}
+
 /* ------------------------------ Receipts ------------------------------ */
 export type ReceiptRec = {
   voucherNum: string; date: Date | string; voucherType: string; amount: number;

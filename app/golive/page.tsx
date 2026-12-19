@@ -12,11 +12,12 @@ const ist = (d: Date) => new Date(d.getTime() + 5.5 * 3600e3).toISOString().slic
 
 export default async function GoLivePage() {
   const today = ist(new Date());
-  const [co, tally, starts, hi, feeds, rates, customers, backupRow, headRows, accounts] = await Promise.all([
+  const [co, tally, starts, hi, feeds, rates, customers, backupRow, headRows, accounts, waitBills, waitReceipts, waitPurchases] = await Promise.all([
     getCompany(), loadTallySettings(), getStarts(), highestUsed(),
     db.feedItem.findMany({ where: { active: true } }), db.itemRate.findMany(), db.customer.count({ where: { kind: 'credit' } }),
     db.setting.findUnique({ where: { key: 'lastBackupAt' } }),
     db.setting.findMany({ where: { key: { in: HEADING_KEYS.map(k => `agency.${k}`) } } }), cachedUserNames(),
+    db.bill.count({ where: { tallyStatus: 'Pending' } }), db.receipt.count({ where: { tallyStatus: 'Pending' } }), db.purchase.count({ where: { tallyStatus: 'Pending' } }),
   ]);
   const checks: Check[] = [];
   const hasAddr = headRows.some(r => r.key === 'agency.address' && r.value.trim());
@@ -37,6 +38,9 @@ export default async function GoLivePage() {
   checks.push({ label: 'Starting numbers set', level: anyStart ? 'green' : 'amber', detail: anyStart ? 'Numbering continues from your old software.' : 'Numbering starts from the built-in numbers. Set them on this page if you are moving from old software.' });
   checks.push({ label: 'Login enabled', level: accounts.length ? 'green' : 'red', detail: accounts.length ? `Login is on. ${accounts.length} account(s): ${accounts.join(', ')}.` : 'No account exists yet, so nobody can sign in. Open the login page and use Create Account.', fix: '/login' });
   const b = backupRow?.value ?? '';
+  const waitAll = waitBills + waitReceipts + waitPurchases;
+  checks.push({ label: 'Waiting for Tally', level: waitAll ? 'amber' : 'green',
+    detail: waitAll ? `Not yet sent: ${waitBills} bills, ${waitReceipts} receipts, ${waitPurchases} purchases. Tally takes them when it pulls.` : 'Everything has been sent to Tally.' });
   checks.push({ label: 'Backup done today', level: b && ist(new Date(b)) === today ? 'green' : b ? 'amber' : 'red',
     detail: b ? `Last backup: ${new Date(b).toLocaleString('en-GB', { timeZone: 'Asia/Kolkata' })}` : 'No backup has been downloaded yet. Use File > Backup.', fix: '/api/backup', download: true });
   checks.push({ label: 'Customers', level: customers > 0 ? 'green' : 'red', detail: `${customers} credit customers`, fix: customers > 0 ? undefined : '/import' });

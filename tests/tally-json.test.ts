@@ -1,7 +1,7 @@
 // Run: npm test   (no database, no network). Compares generated Tally JSON with samples/Sales.json and samples/receipt.json.
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
-import { serializeBillsToTallyJson, serializeReceiptsToTallyJson, type ReceiptRec, type SalesBill } from '../lib/tally-json';
+import { serializeBillsToTallyJson, serializePurchasesToTallyJson, serializeReceiptsToTallyJson, type PurchaseRec, type ReceiptRec, type SalesBill } from '../lib/tally-json';
 import { parseAck } from '../lib/tallyAck';
 import { TallyExportError, type TallySettings } from '../lib/tallySettingsDefs';
 
@@ -140,13 +140,57 @@ t('ack: Response entries may mix sales and receipts, and "receipt" is accepted',
   assert.deepEqual(r.groups.map((g: any) => [g.type, g.ids]), [['sales', [4]], ['receipts', [5]]]);
 });
 t('ack: bad Response entries get a clear error', () => {
-  for (const bad of [{ Response: [] }, { Response: 'x' }, { Response: [{ ids: 1, type: 'purchase', tallyMasterIds: 'ID:1' }] }, { Response: [{ ids: 'a', type: 'sales' }] }, { Response: [{ ids: [1, 2], type: 'sales', tallyMasterIds: 'ID:1' }] }, null, []])
+  for (const bad of [{ Response: [] }, { Response: 'x' }, { Response: [{ ids: 1, type: 'invoice', tallyMasterIds: 'ID:1' }] }, { Response: [{ ids: 'a', type: 'sales' }] }, { Response: [{ ids: [1, 2], type: 'sales', tallyMasterIds: 'ID:1' }] }, null, []])
     assert.equal((parseAck(bad) as any).ok, false, JSON.stringify(bad));
 });
 t('ack: the earlier format still works', () => {
   const r = parseAck({ type: 'sales', ids: [1, 2], billNos: [14737], tallyMasterIds: { '1': 'ID:9', '14737': 'ID:8' } }) as any;
   assert.equal(r.format, 'legacy'); assert.deepEqual(r.groups[0].ids, [1, 2]); assert.deepEqual(r.groups[0].nums, [14737]); assert.deepEqual(r.groups[0].masters, { '1': 'ID:9', '14737': 'ID:8' });
   assert.equal((parseAck({ type: 'receipts' }) as any).ok, false);
+});
+
+// ---- Purchases: Tally JSON (same structure as Sales, supplier fields) and the "purchase" acknowledgement ----
+const pur = (over: Partial<PurchaseRec> = {}): PurchaseRec => ({
+  id: 7, srNo: 3, invoiceNo: 'INV/2026/0403', date: '2026-12-11', supplierInvoiceDate: '2026-12-09', remarks: '', name: 'TEST-TALLY FEED MILLS 3', place: 'Ernakulam', gstin: '32CDEFG3456H1Z7',
+  items: [{ product: 'Starter', qty: 35, rate: 2080, amount: 72800 }, { product: 'Finisher', qty: 45, rate: 2020, amount: 90900 }, { product: 'Pre Starter', qty: 0, rate: 0, amount: 0 }], ...over });
+t('purchase JSON: same structure and field order as Sales, with supplier fields', () => {
+  const sale = serializeBillsToTallyJson([{ id: 1, billNo: 1, date: '2026-12-11', totalAmount: 100, tcs: 0, grandTotal: 100,
+    customer: { name: 'C', tallyLedger: '', address: '', place: '', gstin: '' }, items: [{ name: 'Starter', tallyStockItem: '', qty: 1, rate: 100, amount: 100 }] }], S)[0] as any;
+  const p = serializePurchasesToTallyJson([pur()], S)[0] as any;
+  const rename: Record<string, string> = { invoiceNo: 'voucherNo', invoiceDate: 'voucherDate', buyerLedgerName: 'supplierLedgerName', buyerName: 'supplierName',
+    buyerAddress1: 'supplierAddress1', buyerAddress2: 'supplierAddress2', buyerAddress3: 'supplierAddress3', buyerPos: 'supplierPos', buyerCountry: 'supplierCountry', buyerPin: 'supplierPin', buyerGstin: 'supplierGstin' };
+  const want: string[] = [];
+  for (const k of Object.keys(sale)) { want.push(rename[k] ?? k); if (k === 'invoiceDate') want.push('supplierInvoiceNo', 'supplierInvoiceDate'); }
+  assert.deepEqual(Object.keys(p), want);
+  assert.deepEqual(Object.keys(p.items[0]), Object.keys(sale.items[0]));
+});
+t('purchase JSON: values (voucher no/date, supplier invoice no/date, godown, branch, totals, zero-quantity rows dropped)', () => {
+  const p = serializePurchasesToTallyJson([pur()], S)[0] as any;
+  assert.equal(p.id, 7); assert.equal(p.voucherNo, '3'); assert.equal(p.voucherDate, '2026-12-11T00:00:00.0000000Z');
+  assert.equal(p.supplierInvoiceNo, 'INV/2026/0403'); assert.equal(p.supplierInvoiceDate, '2026-12-09T00:00:00.0000000Z');
+  assert.equal(p.godown, S.godown); assert.equal(p.branch, S.branch);
+  assert.equal(p.supplierName, 'TEST-TALLY FEED MILLS 3'); assert.equal(p.supplierAddress2, 'Ernakulam'); assert.equal(p.supplierGstin, '32CDEFG3456H1Z7');
+  assert.equal(p.items.length, 2); assert.equal(p.amount, 163700); assert.equal(p.taxableAmount, 163700); assert.equal(p.roundOffAmount, 0); assert.equal(p.billAmount, 163700);
+  assert.equal(p.items[0].productName, 'Starter'); assert.equal(p.items[0].unit, 'BAGS'); assert.equal(p.items[0].quantity, 35); assert.equal(p.items[0].price, 2080);
+});
+t('purchase JSON: supplier invoice date falls back to the remarks note, then to the entry date', () => {
+  const a = serializePurchasesToTallyJson([pur({ supplierInvoiceDate: null, remarks: 'Supplier Invoice Date: 2026-12-05' })], S)[0] as any;
+  const b = serializePurchasesToTallyJson([pur({ supplierInvoiceDate: null, remarks: '' })], S)[0] as any;
+  assert.equal(a.supplierInvoiceDate, '2026-12-05T00:00:00.0000000Z'); assert.equal(b.supplierInvoiceDate, '2026-12-11T00:00:00.0000000Z');
+});
+t('purchase JSON: self-checks block a wrong amount, an empty purchase and missing Tally settings', () => {
+  assert.throws(() => serializePurchasesToTallyJson([pur({ items: [{ product: 'Starter', qty: 10, rate: 2000, amount: 19000 }] })], S), TallyExportError);
+  assert.throws(() => serializePurchasesToTallyJson([pur({ items: [{ product: 'Starter', qty: 0, rate: 0, amount: 0 }] })], S), TallyExportError);
+  assert.throws(() => serializePurchasesToTallyJson([pur()], { ...S, godown: '' }), TallyExportError);
+});
+t('ack: "purchase" and "purchases" in the Response format, with ID:14501 kept as sent', () => {
+  const r = parseAck({ Response: [{ ids: 1, type: 'purchase', tallyMasterIds: 'ID:14501' }, { ids: 2, type: 'purchases', tallyMasterIds: 'ID:14502' }] }) as any;
+  assert.equal(r.ok, true); assert.deepEqual(r.groups.map((g: any) => [g.type, g.ids, g.masters]), [['purchase', [1], { '1': 'ID:14501' }], ['purchase', [2], { '2': 'ID:14502' }]]);
+});
+t('ack: purchase in the earlier format (ids or voucherNos)', () => {
+  const r = parseAck({ type: 'purchase', ids: [4], voucherNos: [9], tallyMasterIds: { '4': 'ID:5' } }) as any;
+  assert.equal(r.groups[0].type, 'purchase'); assert.deepEqual(r.groups[0].ids, [4]); assert.deepEqual(r.groups[0].nums, [9]);
+  assert.equal((parseAck({ type: 'purchase' }) as any).error, 'Send ids or voucherNos.');
 });
 
 console.log(`\n${passed} passed${process.exitCode ? ', some FAILED' : ''}`);

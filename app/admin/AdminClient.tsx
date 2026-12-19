@@ -97,7 +97,8 @@ function Master({ title, model, cols, rows, blank, customers }: {
 
 const HEADING_FIELDS: { key: string; label: string }[] = [{ key: 'address', label: 'Address' }, { key: 'place', label: 'Place' }, { key: 'pin', label: 'PIN' }, { key: 'phone', label: 'Phone' }, { key: 'gstin', label: 'GSTIN' }];
 
-function TallySettingsForm({ initial, heading }: { initial: TallySettings; heading: Record<string, string> }) {
+type Waiting = { bills: number; receipts: number; purchases: number };
+function TallySettingsForm({ initial, heading, waiting }: { initial: TallySettings; heading: Record<string, string>; waiting?: Waiting }) {
   const router = useRouter();
   const [v, setV] = useState(initial);
   const [h, setH] = useState(heading);
@@ -132,6 +133,8 @@ function TallySettingsForm({ initial, heading }: { initial: TallySettings; headi
         <div className="mt-5 space-y-1 text-sm text-slate-700">
           <div>{`Bills: ${miss('sales').length ? `cannot be sent yet (missing ${miss('sales').join(', ')})` : 'ready to send'}`}</div>
           <div>{`Receipts: ${miss('receipt').length ? `cannot be sent yet (missing ${miss('receipt').join(', ')})` : 'ready to send'}`}</div>
+          <div>{`Purchases: ${miss('sales').length ? `cannot be pulled by Tally yet (missing ${miss('sales').join(', ')})` : 'ready for Tally to pull'} (Tally takes them; they use the same Godown and Branch as bills)`}</div>
+          {waiting && <div className="pt-2 font-medium">{`Waiting for Tally (not yet sent): ${waiting.bills} bills, ${waiting.receipts} receipts, ${waiting.purchases} purchases`}</div>}
         </div>
       </Card>
       <Card title="Printed heading (as in Tally)" className="mt-4">
@@ -147,9 +150,9 @@ function TallySettingsForm({ initial, heading }: { initial: TallySettings; headi
   );
 }
 
-export default function AdminClient(p: { initialTab?: 'Customers' | 'CashCustomers' | 'Branches' | 'Items' | 'Tally'; settings: TallySettings; heading: Record<string, string>; customers: CustomerDTO[]; cashCustomers: CustomerDTO[]; branches: BranchDTO[]; feeds: FeedDTO[] }) {
+export default function AdminClient(p: { initialTab?: 'Customers' | 'CashCustomers' | 'Branches' | 'Items' | 'Tally'; settings: TallySettings; heading: Record<string, string>; waiting?: { bills: number; receipts: number; purchases: number }; customers: CustomerDTO[]; cashCustomers: CustomerDTO[]; branches: BranchDTO[]; feeds: FeedDTO[] }) {
   const tab = p.initialTab ?? 'Customers';
-  if (tab === 'Tally') return <TallySettingsForm initial={p.settings} heading={p.heading} />;
+  if (tab === 'Tally') return <TallySettingsForm initial={p.settings} heading={p.heading} waiting={p.waiting} />;
   if (tab === 'Branches')
     return <Master title="Branch Master" model="branch" rows={p.branches} customers={p.customers}
       blank={{ code: '', name: '', place: '', customerId: '', tallyLedger: '' }}

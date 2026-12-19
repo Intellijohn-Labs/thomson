@@ -3,13 +3,14 @@
 // Tally team format (one entry per record):
 //   { "Response": [ { "ids": 1, "type": "sales", "tallyMasterIds": "ID:13424" }, ... ] }
 // Earlier format (still accepted, so nothing already built against it breaks):
-//   { "type": "sales", "ids": [1, 2], "tallyMasterIds": { "1": "ID:13424" } }   (also billNos / voucherNums)
-export type AckType = 'sales' | 'receipts';
+//   { "type": "sales", "ids": [1, 2], "tallyMasterIds": { "1": "ID:13424" } }   (also billNos / voucherNums / voucherNos for purchase)
+// "type" is "sales", "receipts" (or "receipt") or "purchase" (or "purchases").
+export type AckType = 'sales' | 'receipts' | 'purchase';
 export type AckGroup = { type: AckType; ids: number[]; nums: (string | number)[]; masters: Record<string, string> };
 export type AckParsed = { ok: true; format: 'Response' | 'legacy'; groups: AckGroup[] } | { ok: false; error: string };
 
 const list = (v: unknown): unknown[] => (Array.isArray(v) ? v : v == null ? [] : [v]);
-const typeOf = (v: unknown): AckType | null => { const s = String(v ?? '').trim().toLowerCase(); return s === 'sales' ? 'sales' : s === 'receipts' || s === 'receipt' ? 'receipts' : null; };
+const typeOf = (v: unknown): AckType | null => { const s = String(v ?? '').trim().toLowerCase(); return s === 'sales' ? 'sales' : s === 'receipts' || s === 'receipt' ? 'receipts' : s === 'purchase' || s === 'purchases' ? 'purchase' : null; };
 const idOf = (v: unknown): number | null => { const n = typeof v === 'string' && v.trim() !== '' ? Number(v) : v; return typeof n === 'number' && Number.isInteger(n) ? n : null; };
 const text = (v: unknown): string | undefined => (v == null || v === '' || typeof v === 'object' ? undefined : String(v).trim() || undefined);
 
@@ -24,7 +25,7 @@ export function parseAck(b: any): AckParsed {
       const at = `Response[${i}]`;
       if (r == null || typeof r !== 'object') return { ok: false, error: `${at} must be an object with ids, type and tallyMasterIds.` };
       const type = typeOf(r.type);
-      if (!type) return { ok: false, error: `${at}.type must be "sales" or "receipts".` };
+      if (!type) return { ok: false, error: `${at}.type must be "sales", "receipts" or "purchase".` };
       const ids = list(r.ids).map(idOf);
       if (!ids.length || ids.some(n => n === null)) return { ok: false, error: `${at}.ids must be a whole number (or a list of them).` };
       const good = ids as number[];
@@ -39,10 +40,10 @@ export function parseAck(b: any): AckParsed {
   }
 
   const type = typeOf(b.type);
-  if (!type) return { ok: false, error: 'type must be "sales" or "receipts".' };
+  if (!type) return { ok: false, error: 'type must be "sales", "receipts" or "purchase".' };
   const ids = list(b.ids).map(Number).filter(n => Number.isInteger(n));
-  const nums = list(type === 'sales' ? b.billNos : b.voucherNums) as (string | number)[];
-  if (!ids.length && !nums.length) return { ok: false, error: type === 'sales' ? 'Send ids or billNos.' : 'Send ids or voucherNums.' };
+  const nums = list(type === 'sales' ? b.billNos : type === 'purchase' ? (b.voucherNos ?? b.srNos) : b.voucherNums) as (string | number)[];
+  if (!ids.length && !nums.length) return { ok: false, error: type === 'sales' ? 'Send ids or billNos.' : type === 'purchase' ? 'Send ids or voucherNos.' : 'Send ids or voucherNums.' };
   const masters: Record<string, string> = {};
   if (b.tallyMasterIds && typeof b.tallyMasterIds === 'object') for (const [k, v] of Object.entries(b.tallyMasterIds)) { const s = text(v); if (s) masters[k] = s; }
   return { ok: true, format: 'legacy', groups: [{ type, ids, nums, masters }] };

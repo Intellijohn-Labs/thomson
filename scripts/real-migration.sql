@@ -258,6 +258,21 @@ DO $$ BEGIN
   END IF;
 END $$;
 
+-- ===== Purchase -> Tally (added after the first real migration; safe to run again) =====
+-- AlterTable
+ALTER TABLE "Purchase" ADD COLUMN IF NOT EXISTS "supplierInvoiceDate" TIMESTAMP(3),
+ADD COLUMN IF NOT EXISTS "tallyStatus" TEXT NOT NULL DEFAULT 'Pending',
+ADD COLUMN IF NOT EXISTS "tallyMasterId" TEXT,
+ADD COLUMN IF NOT EXISTS "syncedAt" TIMESTAMP(3);
+
+-- CreateIndex
+CREATE INDEX IF NOT EXISTS "Purchase_tallyStatus_idx" ON "Purchase"("tallyStatus");
+
+-- Backfill: purchases that carry "Supplier Invoice Date: YYYY-MM-DD" in their remarks get it as their supplier invoice date (only where still empty)
+UPDATE "Purchase" SET "supplierInvoiceDate" = (substring("remarks" from 'Supplier Invoice Date:[[:space:]]*([0-9]{4}-[0-9]{2}-[0-9]{2})'))::date
+WHERE "supplierInvoiceDate" IS NULL AND "remarks" ~ 'Supplier Invoice Date:[[:space:]]*[0-9]{4}-[0-9]{2}-[0-9]{2}';
+-- ===== end Purchase -> Tally =====
+
 -- ===== Row level security: new tables are closed to the public API roles (same as the existing tables) =====
 ALTER TABLE public."CashBill" ENABLE ROW LEVEL SECURITY;
 REVOKE ALL ON TABLE public."CashBill" FROM anon, authenticated;

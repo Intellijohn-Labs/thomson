@@ -3,6 +3,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { r2, todayInput } from '../../lib/format';
 import { PRODUCTS } from '../../lib/stock';
+import { TS, statusClass, statusLabel, statusHelp } from '../../lib/tallyStatus';
 import { addSupplier, deletePurchase, getNavPurchase, getPurchaseBySr, getStock, saveOpeningStock, savePurchase, type PurchaseDTO, type SupplierDTO } from '../purchase-actions';
 import { Btn, Card, DateIn, Field, Page, TextIn, useStatus } from '../ui/kit';
 
@@ -25,6 +26,8 @@ export default function PurchaseScreen(props: { suppliers: SupplierDTO[]; nextSr
   const [place, setPlace] = useState('');
   const [gstin, setGstin] = useState('');
   const [remarks, setRemarks] = useState('');
+  const [invDate, setInvDate] = useState(todayInput()); // date on the supplier's invoice
+  const [tallyStatus, setTallyStatus] = useState<string>(TS.pending);
   const [rows, setRows] = useState<Row[]>(blankRows);
   const [lookupOpen, setLookupOpen] = useState(false);
   const [hi, setHi] = useState(0);
@@ -35,17 +38,17 @@ export default function PurchaseScreen(props: { suppliers: SupplierDTO[]; nextSr
   const matches = useMemo(() => { const q = name.trim().toLowerCase(); return suppliers.filter(s => !q || `${s.name} ${s.place}`.toLowerCase().includes(q)).slice(0, 100); }, [suppliers, name]);
 
   const load = (p: PurchaseDTO) => {
-    setId(p.id); setSrNo(p.srNo); setInvoiceNo(p.invoiceNo); setDate(p.date); setSupplierId(p.supplierId); setName(p.name); setPlace(p.place); setGstin(p.gstin); setRemarks(p.remarks);
+    setId(p.id); setSrNo(p.srNo); setInvoiceNo(p.invoiceNo); setDate(p.date); setSupplierId(p.supplierId); setName(p.name); setPlace(p.place); setGstin(p.gstin); setRemarks(p.remarks); setInvDate(p.supplierInvoiceDate || p.date); setTallyStatus(p.tallyStatus);
     setRows(PRODUCTS.map(pr => { const it = p.items.find(i => i.product === pr); return { product: pr, qty: it ? String(it.qty) : '', rate: it ? String(it.rate) : '' }; }));
   };
   const blank = async () => {
     const { getNextSrNo } = await import('../purchase-actions');
-    setId(undefined); setSrNo(await getNextSrNo()); setInvoiceNo(''); setDate(todayInput()); setSupplierId(null); setName(''); setPlace(''); setGstin(''); setRemarks(''); setRows(blankRows());
+    setId(undefined); setSrNo(await getNextSrNo()); setInvoiceNo(''); setDate(todayInput()); setSupplierId(null); setName(''); setPlace(''); setGstin(''); setRemarks(''); setInvDate(todayInput()); setTallyStatus(TS.pending); setRows(blankRows());
   };
   const refreshStock = async () => setStock(await getStock());
 
   const save = async () => {
-    const res = await savePurchase({ id, invoiceNo, date, supplierId, name, place, gstin, remarks, items: rows.map(r => ({ product: r.product, qty: n(r.qty), rate: n(r.rate) })) });
+    const res = await savePurchase({ id, invoiceNo, date, supplierInvoiceDate: invDate, tallyStatus, supplierId, name, place, gstin, remarks, items: rows.map(r => ({ product: r.product, qty: n(r.qty), rate: n(r.rate) })) });
     if (!res.ok) return st.say('err', res.error);
     const p = await getPurchaseBySr(res.srNo); if (p) load(p);
     await refreshStock(); st.say('ok', 'Purchase saved.');
@@ -103,8 +106,11 @@ export default function PurchaseScreen(props: { suppliers: SupplierDTO[]; nextSr
           <div className="grid grid-cols-2 gap-3">
             <div><span className="mb-1 block text-sm font-medium text-slate-700">S.R. No.</span>
               <div className="flex h-9 items-center rounded-md border border-slate-200 bg-slate-50 px-2.5 font-semibold tabular-nums">{srNo}</div></div>
-            <Field label="Invoice No."><TextIn aria-label="Invoice No." value={invoiceNo} onChange={e => setInvoiceNo(e.target.value)} /></Field>
-            <Field label="Date" className="col-span-2 sm:col-span-1"><DateIn aria-label="Date" value={date} onChange={setDate} /></Field>
+            <Field label="Supplier Invoice No."><TextIn aria-label="Invoice No." value={invoiceNo} onChange={e => setInvoiceNo(e.target.value)} /></Field>
+            <Field label="Supplier Invoice Date"><DateIn aria-label="Supplier Invoice Date" value={invDate} onChange={setInvDate} /></Field>
+            <Field label="Date entered" className="col-span-2 sm:col-span-1"><DateIn aria-label="Date" value={date} onChange={setDate} /></Field>
+            <div className="col-span-2 sm:col-span-1"><span className="mb-1 block text-sm font-medium text-slate-700">Tally</span>
+              <div className="flex h-9 items-center"><span title={statusHelp(tallyStatus)} className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${statusClass(tallyStatus)}`}>{id ? statusLabel(tallyStatus) : 'Not saved yet'}</span></div></div>
             <div className="relative col-span-2">
               <Field label="Name">
                 <TextIn aria-label="Name" placeholder="Type to search suppliers (F3 = new supplier)" value={name}
